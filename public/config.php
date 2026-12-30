@@ -36,6 +36,10 @@ require_once __DIR__ . '/../app/utils/Response.php';
 require_once __DIR__ . '/../app/services/AssetServer.php';
 require_once __DIR__ . '/../app/services/SPARouteHandler.php';
 
+if (PHP_SAPI === 'cli') {
+    return; // Unit tests load the router without dispatching a web request.
+}
+
 // Generate unique request ID for tracking
 $requestId = $_SERVER['HTTP_X_REQUEST_ID'] ?? uniqid('req_', true);
 $_SERVER['REQUEST_ID'] = $requestId;
@@ -163,7 +167,10 @@ try {
     
     Response::serverError('Database operation failed');
     
-} catch (Exception $e) {
+} catch (Throwable $e) {
+    if (in_array($e->getCode(), [400, 401, 403, 404, 409, 422, 429], true)) {
+        Response::error($e->getMessage(), $e->getCode());
+    }
     // Handle all other exceptions
     Logger::error('Unhandled exception in main entry point', [
         'message' => $e->getMessage(),
@@ -281,7 +288,7 @@ class IntegratedRouter {
     public function __construct() {
         $this->config = [
             'cache_routes' => env('CACHE_ROUTES', 'true') === 'true',
-            'cache_file' => __DIR__ . '/../storage/cache/routes.php',
+            'cache_file' => __DIR__ . '/../storage/cache/store-routes-v2.php',
             'enable_compression' => env('ENABLE_COMPRESSION', 'true') === 'true',
             'max_request_size' => (int) env('MAX_REQUEST_SIZE', 10485760), // 10MB
             'request_timeout' => (int) env('REQUEST_TIMEOUT', 30),
@@ -417,7 +424,7 @@ class IntegratedRouter {
      */
     public function parseRequest() {
         $request = [
-            'id' => $_SERVER['REQUEST_ID'],
+            'id' => $_SERVER['REQUEST_ID'] ?? 'cli',
             'method' => $_SERVER['REQUEST_METHOD'],
             'uri' => $_SERVER['REQUEST_URI'],
             'path' => $this->parsePath(),
@@ -457,8 +464,8 @@ class IntegratedRouter {
         $path = parse_url($uri, PHP_URL_PATH);
         
         // Remove base path if running in subdirectory
-        $basePath = dirname($_SERVER['SCRIPT_NAME']);
-        if ($basePath !== '/' && strpos($path, $basePath) === 0) {
+        $basePath = dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php');
+        if (!str_starts_with($path, '/api/') && $basePath !== '/' && str_starts_with($path, $basePath . '/')) {
             $path = substr($path, strlen($basePath));
         }
         
@@ -619,6 +626,10 @@ class IntegratedRouter {
             return null;
         }
         
+        // Literal routes have priority over named parameters regardless of declaration order.
+        if (isset($this->routes[$method][$path]) && !str_contains($path, '{')) {
+            return $this->routes[$method][$path] + ['params' => []];
+        }
         foreach ($this->routes[$method] as $pattern => $routeConfig) {
             $params = [];
             
@@ -735,6 +746,10 @@ class IntegratedRouter {
             throw new RouterException("Middleware class not found: {$middlewareClass}", 500);
         }
         
+        if ($middlewareClass === 'AuthMiddleware') {
+            AuthMiddleware::authenticate();
+            return;
+        }
         // Execute middleware
         $middleware = new $middlewareClass();
         
@@ -924,6 +939,22 @@ class IntegratedRouter {
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         
+        $this->routes['GET']['/api/products/{id}/images'] = [
+            'handler' => ['ProductController', 'getImages']
+        ];
+        foreach ([
+            ['GET', '/api/cart', 'show'],
+            ['POST', '/api/cart/add', 'add'],
+            ['PUT', '/api/cart/update', 'update'],
+            ['DELETE', '/api/cart/remove/{id}', 'remove'],
+            ['DELETE', '/api/cart/clear', 'clear']
+        ] as [$method, $path, $action]) {
+            $this->routes[$method][$path] = [
+                'handler' => ['CartController', $action],
+                'middleware' => ['AuthMiddleware']
+            ];
+        }
+
         // Protected order routes
         $this->routes['GET']['/api/orders'] = [
             'handler' => ['OrderController', 'getUserOrders'],
@@ -944,39 +975,39 @@ class IntegratedRouter {
         
         // Payment routes
         $this->routes['POST']['/api/payments/razorpay/create'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'createRazorpayPayment'],
             'middleware' => ['AuthMiddleware']
         ];
         $this->routes['POST']['/api/payments/razorpay/verify'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'verifyRazorpayPayment'],
             'middleware' => ['AuthMiddleware']
         ];
         $this->routes['POST']['/api/payments/cod'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'createCODPayment'],
             'middleware' => ['AuthMiddleware']
         ];
         $this->routes['POST']['/api/payments/webhook/razorpay'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'handleRazorpayWebhook'],
             'middleware' => [] // Webhooks use signature verification
         ];
         $this->routes['GET']['/api/payments/{id}'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'getPaymentDetails'],
             'middleware' => ['AuthMiddleware']
         ];
         $this->routes['GET']['/api/payments/methods'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'getPaymentMethods'],
             'middleware' => []
         ];
         $this->routes['GET']['/api/payments/statistics'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'getPaymentStatistics'],
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         $this->routes['PUT']['/api/payments/cod/confirm/{id}'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'confirmCODPayment'],
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         $this->routes['GET']['/api/payments/test'] = [
-            'handler' => ['PaymentController', 'handleRequest'],
+            'handler' => ['PaymentController', 'testPaymentSystem'],
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         
@@ -1030,7 +1061,7 @@ class IntegratedRouter {
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         $this->routes['GET']['/api/admin/orders'] = [
-            'handler' => ['AdminController', 'getAllOrders'],
+            'handler' => ['OrderController', 'getAllOrders'],
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         $this->routes['GET']['/api/admin/users'] = [

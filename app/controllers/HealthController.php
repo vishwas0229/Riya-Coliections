@@ -42,96 +42,11 @@ class HealthController {
      * Basic health check
      */
     public function check() {
-        $startTime = microtime(true);
-        
         try {
-            // Check database connectivity
-            $db = Database::getInstance();
-            $dbStatus = $db->testConnection();
-            $dbInfo = $db->getDatabaseInfo();
-            
-            // Check file system permissions
-            $uploadsWritable = is_writable(__DIR__ . '/../uploads');
-            $logsWritable = is_writable(__DIR__ . '/../logs');
-            
-            // Get system information
-            $systemInfo = [
-                'php_version' => PHP_VERSION,
-                'memory_usage' => memory_get_usage(true),
-                'memory_peak' => memory_get_peak_usage(true),
-                'memory_limit' => ini_get('memory_limit'),
-                'max_execution_time' => ini_get('max_execution_time'),
-                'upload_max_filesize' => ini_get('upload_max_filesize'),
-                'post_max_size' => ini_get('post_max_size')
-            ];
-            
-            // Calculate response time
-            $responseTime = round((microtime(true) - $startTime) * 1000, 2);
-            
-            // Determine overall status
-            $status = 'healthy';
-            $issues = [];
-            
-            if (!$dbStatus) {
-                $status = 'unhealthy';
-                $issues[] = 'Database connection failed';
-            }
-            
-            if (!$uploadsWritable) {
-                $status = 'degraded';
-                $issues[] = 'Uploads directory not writable';
-            }
-            
-            if (!$logsWritable) {
-                $status = 'degraded';
-                $issues[] = 'Logs directory not writable';
-            }
-            
-            $healthData = [
-                'status' => $status,
-                'timestamp' => date('c'),
-                'response_time_ms' => $responseTime,
-                'version' => getAppConfig()['version'],
-                'environment' => getAppConfig()['env'],
-                'services' => [
-                    'database' => [
-                        'status' => $dbStatus ? 'healthy' : 'unhealthy',
-                        'info' => $dbInfo
-                    ],
-                    'file_system' => [
-                        'uploads_writable' => $uploadsWritable,
-                        'logs_writable' => $logsWritable
-                    ]
-                ],
-                'system' => $systemInfo,
-                'issues' => $issues
-            ];
-            
-            $statusCode = $status === 'healthy' ? 200 : ($status === 'degraded' ? 200 : 503);
-            
-            Response::json([
-                'success' => $status !== 'unhealthy',
-                'message' => $status === 'healthy' ? 'System is healthy' : 'System has issues',
-                'data' => $healthData,
-                'errors' => null
-            ], $statusCode);
-            
-        } catch (Exception $e) {
-            Logger::error('Health check failed', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
-            ]);
-            
-            Response::json([
-                'success' => false,
-                'message' => 'Health check failed',
-                'data' => [
-                    'status' => 'unhealthy',
-                    'timestamp' => date('c'),
-                    'error' => $e->getMessage()
-                ],
-                'errors' => null
-            ], 503);
+            Database::getInstance()->fetchColumn('SELECT COUNT(*) FROM products');
+            Response::success('Store ready', ['status' => 'healthy']);
+        } catch (Throwable $error) {
+            Response::error('Store database unavailable', 503);
         }
     }
     

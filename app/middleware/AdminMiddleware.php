@@ -20,87 +20,20 @@ class AdminMiddleware {
      * Handle admin authorization
      */
     public static function handle($request = null) {
-        // Get authorization header
-        $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-        
-        if (empty($authHeader)) {
-            Logger::security('Admin access attempt without authorization header', [
-                'ip' => self::getClientIP(),
-                'uri' => $_SERVER['REQUEST_URI'] ?? '',
-                'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? ''
-            ]);
-            
-            Response::unauthorized('Authorization header required');
-            return;
-        }
-        
-        // Extract token from Bearer header
-        if (!preg_match('/Bearer\s+(.*)$/i', $authHeader, $matches)) {
-            Logger::security('Admin access attempt with invalid authorization format', [
-                'ip' => self::getClientIP(),
-                'auth_header' => $authHeader
-            ]);
-            
-            Response::unauthorized('Invalid authorization format');
-            return;
-        }
-        
-        $token = $matches[1];
-        
-        // Validate token
-        $authService = new AuthService();
-        $payload = $authService->validateToken($token);
-        
-        if (!$payload) {
-            Logger::security('Admin access attempt with invalid token', [
-                'ip' => self::getClientIP(),
-                'token_preview' => substr($token, 0, 20) . '...'
-            ]);
-            
-            Response::unauthorized('Invalid or expired token');
-            return;
-        }
-        
-        // Check if user is admin
-        if (!isset($payload->role) || $payload->role !== 'admin') {
-            Logger::security('Non-admin user attempted admin access', [
-                'user_id' => $payload->user_id ?? 'unknown',
-                'role' => $payload->role ?? 'none',
-                'ip' => self::getClientIP(),
-                'uri' => $_SERVER['REQUEST_URI'] ?? ''
-            ]);
-            
-            Response::forbidden('Admin access required');
-            return;
-        }
-        
-        // Check if admin account is active
-        if (isset($payload->status) && $payload->status !== 'active') {
-            Logger::security('Inactive admin account attempted access', [
-                'user_id' => $payload->user_id,
-                'status' => $payload->status,
-                'ip' => self::getClientIP()
-            ]);
-            
-            Response::forbidden('Admin account is not active');
-            return;
-        }
-        
-        // Store admin info in global variable for controllers
-        $GLOBALS['admin_user'] = $payload;
-        
-        // Log successful admin access
-        Logger::info('Admin access granted', [
-            'admin_id' => $payload->user_id,
-            'admin_email' => $payload->email ?? 'unknown',
-            'uri' => $_SERVER['REQUEST_URI'] ?? '',
-            'ip' => self::getClientIP()
-        ]);
+        return self::authenticate();
     }
-    
-    /**
-     * Get client IP address
-     */
+
+    public static function authenticate() {
+        require_once __DIR__ . '/AuthMiddleware.php';
+        $user = AuthMiddleware::authenticate();
+        if ($user['role'] !== 'admin') {
+            Response::forbidden('Admin access required');
+            exit;
+        }
+        $GLOBALS['admin_user'] = (object)$user;
+        return $user;
+    }
+
     private static function getClientIP() {
         $headers = [
             'HTTP_CF_CONNECTING_IP',

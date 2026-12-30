@@ -130,7 +130,7 @@ CREATE TABLE IF NOT EXISTS orders (
     KEY idx_status (status),
     KEY idx_payment_status (payment_status),
     KEY idx_created (created_at),
-    CONSTRAINT orders_ibfk_1 FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+    CONSTRAINT orders_user_fk FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Order items table

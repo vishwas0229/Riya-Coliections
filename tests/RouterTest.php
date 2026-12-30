@@ -8,7 +8,7 @@
  * Requirements: 4.1, 4.2, 10.1
  */
 
-require_once __DIR__ . '/../index.php';
+require_once __DIR__ . '/../public/config.php';
 
 use PHPUnit\Framework\TestCase;
 
@@ -17,7 +17,7 @@ class RouterTest extends TestCase {
     private $originalServer;
     
     protected function setUp(): void {
-        $this->router = new EnhancedRouter();
+        $this->router = new IntegratedRouter();
         $this->originalServer = $_SERVER;
     }
     

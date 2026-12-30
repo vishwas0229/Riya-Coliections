@@ -130,6 +130,19 @@ class AuthMiddleware {
      * @return array User data from token
      * @throws Exception If authentication fails
      */
+    public static function authenticate() {
+        $claims = self::requireAuth();
+        $user = Database::getInstance()->fetchOne(
+            'SELECT id, email, first_name, last_name, phone, role FROM users WHERE id = ? AND is_active = 1',
+            [$claims['user_id']]
+        );
+        if (!$user) {
+            Response::unauthorized();
+            exit;
+        }
+        return $user + $claims;
+    }
+
     public static function requireAuth() {
         $user = self::getAuthenticatedUser();
         

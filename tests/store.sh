@@ -10,3 +10,11 @@ foreach (["users","orders","order_items","order_status_history","addresses","pro
     $db->fetchColumn("SELECT count(*) FROM $table");
 }
 echo "Schema ready\n";'
+php -S 127.0.0.1:8010 -t public public/index.php > /tmp/store-server.log 2>&1 &
+pid=$!
+trap 'kill "$pid" || true' EXIT
+sleep 1
+if ! node tests/store.mjs; then
+  grep -E 'Fatal error|Warning:|Uncaught|Deprecated:' /tmp/store-server.log | cut -c1-260 | tail -15 || true
+  exit 1
+fi

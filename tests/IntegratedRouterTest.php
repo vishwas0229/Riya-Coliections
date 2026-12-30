@@ -8,7 +8,7 @@
  * Requirements: 2.5, 4.1, 4.2, 4.3
  */
 
-require_once __DIR__ . '/../public/index.php';
+require_once __DIR__ . '/../public/config.php';
 
 use PHPUnit\Framework\TestCase;
 

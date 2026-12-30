@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__ . '/environment.php';
+require_once __DIR__ . '/../utils/RateLimiter.php';
 
 /**
  * Security Configuration Class

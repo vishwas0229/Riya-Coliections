@@ -55,7 +55,7 @@ class AuthService {
                 $userData['first_name'],
                 $userData['last_name'],
                 $userData['phone'] ?? null,
-                $userData['role'] ?? 'customer'
+                'customer'
             ];
             
             $stmt = $this->db->executeQuery($sql, $params);
