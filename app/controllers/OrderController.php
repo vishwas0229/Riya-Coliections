@@ -80,6 +80,9 @@ class OrderController {
             if (!in_array($input['payment_method'], ['cod', 'razorpay'], true)) {
                 throw new InvalidArgumentException('Unsupported payment method', 422);
             }
+            if ($input['payment_method'] === 'cod' && !env('COD_ENABLED', true)) {
+                throw new InvalidArgumentException('Cash on delivery unavailable', 422);
+            }
             if ($input['payment_method'] === 'razorpay' && (!env('RAZORPAY_KEY_ID') || !env('RAZORPAY_KEY_SECRET'))) {
                 throw new InvalidArgumentException('Online payments unavailable', 422);
             }

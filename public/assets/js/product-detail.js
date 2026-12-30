@@ -1091,8 +1091,7 @@ class ProductDetailPage {
    * Show notification
    */
   showNotification(message, type = 'info') {
-    // This will be handled by the main notification system
-    console.log(`${type.toUpperCase()}: ${message}`);
+    window.NotificationManager.show(message, type);
   }
 }
 

@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Check syntax
         run: |
-          find public app deployment tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          find public app deployment database tests -name '*.php' -print0 | xargs -0 -n1 php -l
           node tests/links.mjs
           find public -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
@@ -34,3 +34,19 @@ jobs:
           export JWT_SECRET=$(openssl rand -hex 32)
           export JWT_REFRESH_SECRET=$(openssl rand -hex 32)
           bash tests/store.sh
+          if ! php -r 'exit(function_exists("imagewebp") ? 0 : 1);'; then
+            sudo apt-get update -qq
+            sudo apt-get install -y php-gd
+          fi
+          php -d memory_limit=512M database/build-thumbnails.php
+          mysql -uroot -proot -e 'CREATE DATABASE riya_demo CHARACTER SET utf8mb4'
+          export DB_NAME=riya_demo
+          php app/config/database/migrate.php migrate
+          php database/seed-demo.php
+          php -r 'require "app/config/environment.php"; require "app/models/Product.php";
+            $items=(new Product())->getFeaturedProducts(100);
+            if (count($items) !== count(glob("public/assets/Products/*.png"))) exit(1);
+            foreach ($items as $item) {
+              $url=$item["primary_image"]["url"];
+              if (!str_ends_with($url,".webp") || !is_file("public".$url)) exit(1);
+            }'

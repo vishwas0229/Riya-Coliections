@@ -83,7 +83,7 @@ class CheckoutPage {
       this.bindEvents();
       const methods = (await api.get('/payments/methods')).data;
       for (const radio of this.elements.paymentRadios) {
-        radio.disabled = !methods[radio.value]?.enabled;
+        radio.disabled = !methods[radio.value]?.enabled || (radio.value === 'razorpay' && typeof window.Razorpay !== 'function');
         if (radio.disabled) radio.closest('label')?.setAttribute('hidden', '');
       }
       const selected = [...this.elements.paymentRadios].find(r => !r.disabled && r.checked)
@@ -884,7 +884,7 @@ class CheckoutPage {
       // First create the order
       const orderData = {
         items: this.cartData.items.map(item => ({
-          product_id: item.id || item.product_id,
+          product_id: item.product_id || item.id,
           quantity: item.quantity
         })),
         shipping_address_id: this.shippingAddress.id,

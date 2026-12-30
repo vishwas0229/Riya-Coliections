@@ -1075,8 +1075,13 @@ class Product extends DatabaseModel {
         
         // Add primary image if available
         if (isset($product['primary_image'])) {
+            $url = $product['primary_image'];
+            if (str_starts_with($url, '/assets/Products/') && str_ends_with($url, '.png')) {
+                $thumb = '/assets/thumbnails/' . basename($url, '.png') . '.webp';
+                if (is_file(__DIR__ . '/../../public' . $thumb)) $url = $thumb;
+            }
             $sanitized['primary_image'] = [
-                'url' => $product['primary_image'],
+                'url' => $url,
                 'alt_text' => $product['primary_image_alt'] ?? null
             ];
         }

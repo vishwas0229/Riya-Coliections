@@ -8,6 +8,7 @@
 
 # Enable URL rewriting
 RewriteEngine On
+RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
 # Security: Block access to sensitive files and directories
 <FilesMatch "\.(env|log|sql|md|txt|json|lock|yml|yaml|xml|ini|conf)$">
@@ -175,7 +176,7 @@ RewriteRule ^(.*)$ - [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_URI} !^/api/
-RewriteRule ^(.*)$ index.html [L]
+RewriteRule ^(.*)$ index.php [QSA,L]
 
 # Prevent access to PHP files in assets directory
 <FilesMatch "\.php$">
@@ -204,11 +205,6 @@ RewriteRule ^(.*)$ index.html [L]
     # CSS
     AddType text/css .css
 </IfModule>
-
-# Error pages
-ErrorDocument 404 /index.html
-ErrorDocument 403 /index.html
-ErrorDocument 500 /index.html
 
 # Disable server signature
 ServerSignature Off

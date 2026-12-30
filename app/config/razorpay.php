@@ -221,7 +221,7 @@ class RazorpayClient {
     /**
      * Convert amount from rupees to paise
      */
-    private function convertToPaise($amount) {
+    public function convertToPaise($amount) {
         return (int) round(floatval($amount) * 100);
     }
     
@@ -358,8 +358,7 @@ class RazorpayService {
         }
         
         Logger::info('Processing Razorpay webhook', [
-            'event' => $event['event'] ?? 'unknown',
-            'entity' => $event['payload']['payment']['entity'] ?? 'unknown'
+            'event' => $event['event'] ?? 'unknown'
         ]);
         
         return $event;

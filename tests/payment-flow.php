@@ -18,6 +18,21 @@ function rejectedPayment(callable $fn, int $status) {
     throw new LogicException('Invalid payment accepted');
 }
 
+// Run the actual local currency and callback checks with ephemeral test credentials.
+$secret = bin2hex(random_bytes(32));
+$webhookSecret = bin2hex(random_bytes(32));
+putenv('RAZORPAY_KEY_ID=rzp_test_fixture');
+putenv('RAZORPAY_KEY_SECRET=' . $secret);
+putenv('RAZORPAY_WEBHOOK_SECRET=' . $webhookSecret);
+$adapter = getRazorpayService();
+checkPayment($adapter->generatePaymentOptions(['amount'=>209.99, 'razorpay_order_id'=>'order_demo'])['amount'] === 20999);
+$signature = hash_hmac('sha256', 'order_demo|pay_demo', $secret);
+checkPayment($adapter->verifyPaymentSignature('order_demo','pay_demo',$signature));
+checkPayment(!$adapter->verifyPaymentSignature('order_other','pay_demo',$signature));
+$payload = json_encode(['event'=>'payment.captured']);
+checkPayment($adapter->processWebhook($payload, hash_hmac('sha256', $payload, $webhookSecret))['event'] === 'payment.captured');
+checkPayment(!$adapter->verifyWebhookSignature($payload, 'invalid'));
+
 // No real keys or outbound network. Gateway API returns rupees, webhook delivers paise.
 $gateway = new class {
     public $calls = 0;

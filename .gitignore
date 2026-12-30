@@ -10,6 +10,8 @@
 /storage/logs/
 /logs/
 /public/uploads/
+/public/assets/thumbnails/
+/backups/
 /vendor/
 /coverage/
 .phpunit.result.cache
