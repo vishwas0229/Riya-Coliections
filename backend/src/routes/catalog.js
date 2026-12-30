@@ -5,8 +5,10 @@ import { randomUUID } from 'node:crypto';
 import multer from 'multer';
 import sharp from 'sharp';
 import { auth, admin } from './auth.js';
-import { page, ok, check, field, number } from './http.js';
-import { one, query, root, transaction } from './db.js';
+import { page, ok, check, field, number } from '../http.js';
+import { join } from 'node:path';
+import { paths } from '../paths.js';
+import { one, query, transaction } from '../db.js';
 
 const routes = Router();
 const projection = `SELECT p.id,p.name,p.price,p.brand,p.sku,p.description,p.short_description,p.category_id,
@@ -17,7 +19,7 @@ function productView({ photo, ...p }) {
   let url = photo;
   if (photo?.startsWith('/assets/Products/')) {
     const thumb = photo.replace('/Products/', '/thumbnails/').replace(/\.png$/, '.webp');
-    if (existsSync(root + 'public' + thumb)) url = thumb;
+    if (existsSync(join(paths.images, thumb.slice('/assets/'.length)))) url = thumb;
   }
   return {
     ...p,
@@ -183,21 +185,21 @@ routes.post(
       files = Object.values(req.files || {}).flat();
     check(files.length, 'Images required');
     await detail(id, true);
-    const dir = '/uploads/products/' + id + '/';
-    await mkdir(root + 'public' + dir, { recursive: true });
+    const dir = join(paths.uploads, 'products', String(id));
+    await mkdir(dir, { recursive: true });
     const urls = [];
     for (const file of files) {
       const image = sharp(file.buffer, { limitInputPixels: 25000000 });
       const meta = await image.metadata().catch(() => null);
       check(meta && ['jpeg', 'png', 'webp', 'gif'].includes(meta.format), 'Unsupported image', 422);
-      const url = dir + randomUUID() + '.jpg';
+      const filename = randomUUID() + '.jpg';
       await image
         .rotate()
         .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
         .flatten({ background: '#fff' })
         .jpeg({ quality: 86 })
-        .toFile(root + 'public' + url);
-      urls.push(url);
+        .toFile(join(dir, filename));
+      urls.push(`/uploads/products/${id}/${filename}`);
     }
     await transaction(async (db) => {
       await one('SELECT id FROM products WHERE id=? FOR UPDATE', [id], db);

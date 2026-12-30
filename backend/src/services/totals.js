@@ -1,4 +1,4 @@
-import { check, number } from './http.js';
+import { check, number } from '../http.js';
 
 export function cartLines(items) {
   check(Array.isArray(items) && items.length > 0 && items.length <= 100, 'Invalid cart', 422);

@@ -28,6 +28,22 @@ async function api(method, path, body, expected = 200) {
   return json.data;
 }
 await api('GET', '/health');
+for (const [path, type] of [
+  ['/assets/css/main.css', 'text/css'],
+  ['/assets/js/api.js', 'javascript'],
+  ['/assets/logo.svg', 'image/svg+xml'],
+  ['/assets/categories/Face_Makeup.png', 'image/png'],
+  ['/assets/Products/Ayouthveda_Body_Butter.png', 'image/png'],
+  ['/assets/thumbnails/Ayouthveda_Body_Butter.webp', 'image/webp'],
+]) {
+  const response = await fetch(origin + path);
+  assert.equal(response.status, 200, path);
+  assert.ok(response.headers.get('content-type').includes(type), path);
+}
+for (const path of ['/backend/src/index.js', '/resources/images/logo.svg', '/package.json', '/.env']) {
+  assert.equal((await fetch(origin + path)).status, 404, path);
+}
+console.log('Frontend, images, previews and private directories checked');
 assert.deepEqual(Object.keys(await api('GET', '/payments/methods')), ['cod']);
 await api('GET', '/products?page=1&per_page=12');
 sql(
@@ -129,7 +145,7 @@ assert.equal((await api('GET', '/products?search=Draft')).length, 0);
 const upload = new FormData();
 upload.append(
   'images[]',
-  new Blob([readFileSync('public/assets/hero-img-optimized.jpg')], { type: 'image/jpeg' }),
+  new Blob([readFileSync('resources/images/hero-img-optimized.jpg')], { type: 'image/jpeg' }),
   'sample.jpg',
 );
 const uploaded = await fetch(origin + '/api/admin/products/' + draft.id + '/images', {
@@ -140,6 +156,8 @@ const uploaded = await fetch(origin + '/api/admin/products/' + draft.id + '/imag
 assert.equal(uploaded.status, 200, 'Admin image upload failed');
 const [image] = (await api('GET', '/admin/products/' + draft.id + '/images')).images;
 assert.equal(Number(image.is_primary), 1);
+assert.ok(image.image_url.startsWith('/uploads/products/'));
+assert.ok(readFileSync('resources' + image.image_url).length > 0);
 assert.equal((await fetch(origin + image.image_url)).headers.get('content-type'), 'image/jpeg');
 await api('GET', '/products/' + draft.id + '/images', undefined, 404);
 assert.equal((await api('GET', '/products?sort=price_desc&category_id=1'))[0].name, 'Face wash');

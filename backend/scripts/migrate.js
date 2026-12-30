@@ -1,6 +1,8 @@
 import { readdir, readFile } from 'node:fs/promises';
 import mysql from 'mysql2/promise';
-import { settings, root } from '../server/db.js';
+import { join } from 'node:path';
+import { settings } from '../src/db.js';
+import { paths } from '../src/paths.js';
 
 // Only this CLI connection can execute multi-statement SQL from versioned files.
 const db = await mysql.createConnection({ ...settings, multipleStatements: true });
@@ -25,13 +27,12 @@ try {
   await db.query(
     'CREATE TABLE IF NOT EXISTS store_migrations(name VARCHAR(200) PRIMARY KEY,applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)',
   );
-  const dir = root + 'database/migrations/';
-  for (const name of (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const name of (await readdir(paths.migrations)).filter((f) => f.endsWith('.sql')).sort()) {
     const [rows] = await db.execute('SELECT name FROM store_migrations WHERE name=?', [name]);
     if (rows.length) continue;
     const [existing] =
       name === '006_address_book.sql' ? await db.query("SHOW COLUMNS FROM addresses LIKE 'is_saved'") : [[]];
-    if (!existing.length) await db.query(await readFile(dir + name, 'utf8'));
+    if (!existing.length) await db.query(await readFile(join(paths.migrations, name), 'utf8'));
     await db.execute('INSERT INTO store_migrations(name) VALUES (?)', [name]);
     console.log('Installed', name);
   }

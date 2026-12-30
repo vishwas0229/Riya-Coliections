@@ -26,6 +26,9 @@ test-results/
 playwright-report/
 
 # Runtime data and backups
+/resources/uploads/
+/resources/images/thumbnails/
+# Retain ignore rules for local files created before the move
 /public/uploads/
 /public/assets/thumbnails/
 /storage/cache/

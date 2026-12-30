@@ -1,20 +1,37 @@
 # Riya Collections
 
-Riya Collections is a cosmetics storefront with a Node.js and Express API, a MySQL database and a vanilla HTML, CSS and JavaScript frontend. One Node process serves both `public/` and `/api`.
+Riya Collections is a cosmetics storefront with a Node.js and Express API, a MySQL database and a vanilla HTML, CSS and JavaScript frontend. One Node process serves the storefront and `/api`.
 
 **Cash on Delivery (COD) is the only active payment method.** Customers pay at delivery. The server calculates prices from the catalog, reserves stock and creates one pending payment per order. Admins record collection after delivery. Cancelling an eligible order restores stock. There is no online checkout, SDK or gateway endpoint.
 
+## Project structure
+
+| Directory | Contents |
+| --- | --- |
+| [frontend](frontend/) | Storefront entry page, customer and admin pages, CSS and browser JavaScript |
+| [backend/src](backend/src/) | Express entry point, database connection, shared paths and HTTP helpers |
+| [backend/src/routes](backend/src/routes/) | Authentication, catalog, customer and order APIs |
+| [backend/src/services](backend/src/services/) | SMTP delivery, cart validation and price calculations |
+| [backend/database/migrations](backend/database/migrations/) | Versioned MySQL schema changes |
+| [backend/scripts](backend/scripts/) | Migration, demo catalog, thumbnails and SMTP verification commands |
+| [resources/images](resources/images/) | Product and category images, store logo, banners and generated previews |
+| `resources/uploads/` | Admin uploads, created on first upload and excluded from Git |
+| [tests](tests/) | Unit, link, browser, API and SMTP checks |
+| [docs](docs/) | Deployment, upgrades and rollback |
+
+Run npm commands from the project root, which contains `package.json`, the lockfile and `.env.example`. Keep your private `.env` there too. Express serves the files in `frontend/` at `/`, images at `/assets/` and uploaded files at `/uploads/`. Existing image URLs in MySQL stay valid.
+
 ## Run locally
 
-Use Node.js 24, npm and MySQL 8. Create an empty database named `riya_collections` using utf8mb4 and a dedicated MySQL user with permissions on that database. For an existing installation, follow the [upgrade guide](DEPLOY_NOW.md) first.
+Use Node.js 24, npm and MySQL 8. Create an empty database named `riya_collections` using utf8mb4 and a dedicated MySQL user with permissions on that database. For an existing installation, follow the [upgrade guide](docs/deployment.md) first.
 
 ```sh
 npm ci
-cp .env.example .env
+cp -n .env.example .env
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-In PowerShell use `Copy-Item .env.example .env` in place of `cp`. Set `JWT_SECRET` to the generated value in your private `.env`. Fill in `DB_USER`, `DB_PASSWORD` and any host or database overrides. Configure email as described below.
+In PowerShell use `Copy-Item .env.example .env` if `.env` does not exist. Set `JWT_SECRET` to the generated value in your private `.env`. Fill in `DB_USER`, `DB_PASSWORD` and any host or database overrides. Configure email as described below.
 
 ```sh
 npm run migrate
@@ -45,4 +62,4 @@ Customers receive order confirmation, status changes, cancellations and COD rece
 - `npm test` runs pricing, cart validation and bcrypt compatibility checks without MySQL.
 - The [integration workflow](.github/workflows/store.yml) installs from the lockfile and runs link, MySQL, API, local SMTP and Chrome checks. It also seeds and restores the demo database. `npm run test:store` is for an isolated Linux test environment with a disposable `riya_ci` database. See the workflow for exact environment settings.
 
-The [deployment guide](DEPLOY_NOW.md) covers backups, migration, deployment and rollback.
+The [deployment guide](docs/deployment.md) covers backups, migration, deployment and rollback.

@@ -1,16 +1,19 @@
 import { mkdir, readdir } from 'node:fs/promises';
 import sharp from 'sharp';
-import { root, env, query, one, pool, transaction } from '../server/db.js';
+import { join } from 'node:path';
+import { env, query, one, pool, transaction } from '../src/db.js';
+import { paths } from '../src/paths.js';
 
-const assets = root + 'public/assets/';
-const files = (await readdir(assets + 'Products')).filter((f) => f.endsWith('.png')).sort();
+const originals = join(paths.images, 'Products');
+const previews = join(paths.images, 'thumbnails');
+const files = (await readdir(originals)).filter((f) => f.endsWith('.png')).sort();
 if (!files.length) throw new Error('No product images found');
-await mkdir(assets + 'thumbnails', { recursive: true });
+await mkdir(previews, { recursive: true });
 for (const file of files) {
-  await sharp(assets + 'Products/' + file)
+  await sharp(join(originals, file))
     .resize(480, 480, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 82 })
-    .toFile(assets + 'thumbnails/' + file.replace(/\.png$/, '.webp'));
+    .toFile(join(previews, file.replace(/\.png$/, '.webp')));
 }
 console.log('Built', files.length, 'catalog previews');
 if (process.argv.includes('--seed')) {

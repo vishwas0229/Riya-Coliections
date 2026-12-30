@@ -8,11 +8,12 @@ export PORT=8010 HOST=127.0.0.1 APP_URL=http://127.0.0.1:8010
 export STORE_NOTIFY_EMAIL=orders@example.test
 export STORE_TEST_PASSWORD="Test!1$(openssl rand -hex 14)"
 export MAIL_CAPTURE=$(mktemp)
-node scripts/migrate.js
-node scripts/migrate.js
+node backend/scripts/migrate.js
+node backend/scripts/migrate.js
+npm run thumbnails
 node tests/smtp.mjs &
 smtp=$!
-node server/index.js &
+node backend/src/index.js &
 server=$!
 trap 'kill "$server" "$smtp" 2>/dev/null || true; rm -f "$MAIL_CAPTURE"' EXIT
 curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$APP_URL/api/health" >/dev/null

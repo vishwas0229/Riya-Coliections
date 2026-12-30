@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cartLines, totals } from '../server/totals.js';
+import { cartLines, totals } from '../backend/src/services/totals.js';
 import bcrypt from 'bcryptjs';
 
 test('threshold and tax are calculated in paise', () => {
