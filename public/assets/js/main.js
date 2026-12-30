@@ -474,15 +474,6 @@ class RiyaCollections {
       window.location.href = `pages/login.html?redirect=${redirectUrl}`;
     }, 2000);
   }
-    const token = CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.AUTH_TOKEN);
-    const userData = CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA);
-    
-    if (token && userData) {
-      this.updateAuthenticatedUI(userData);
-    } else {
-      this.updateUnauthenticatedUI();
-    }
-  }
 
   /**
    * Update UI for authenticated user

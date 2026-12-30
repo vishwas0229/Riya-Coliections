@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS emails (
     retry_count INT DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    
+
     INDEX idx_status (status),
     INDEX idx_scheduled_at (scheduled_at),
     INDEX idx_to_email (to_email),
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS email_templates (
     is_active BOOLEAN DEFAULT TRUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    
+
     INDEX idx_name (name),
     INDEX idx_is_active (is_active)
 );
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS email_queue (
     max_attempts INT DEFAULT 3,
     available_at DATETIME NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    
+
     FOREIGN KEY (email_id) REFERENCES emails(id) ON DELETE CASCADE,
     INDEX idx_available_at (available_at),
     INDEX idx_priority (priority),
@@ -65,8 +65,8 @@ CREATE TABLE IF NOT EXISTS email_queue (
 );
 
 -- Insert default email templates
-INSERT INTO email_templates (name, subject, html_content, text_content, variables, description) VALUES
-('order_confirmation', 'Order Confirmation - {{order_number}} | Riya Collections', 
+INSERT IGNORE INTO email_templates (name, subject, html_content, text_content, variables, description) VALUES
+('order_confirmation', 'Order Confirmation - {{order_number}} | Riya Collections',
 '<!DOCTYPE html>
 <html>
 <head>
@@ -94,7 +94,7 @@ INSERT INTO email_templates (name, subject, html_content, text_content, variable
         <div class="content">
             <p>Dear {{customer_name}},</p>
             <p>We have received your order and it is being processed. Here are the details:</p>
-            
+
             <div class="order-details">
                 <h3>Order #{{order_number}}</h3>
                 <p><strong>Order Date:</strong> {{order_date}}</p>
@@ -102,7 +102,7 @@ INSERT INTO email_templates (name, subject, html_content, text_content, variable
                 <p><strong>Payment Method:</strong> {{payment_method}}</p>
                 <p><strong>Expected Delivery:</strong> {{expected_delivery}}</p>
             </div>
-            
+
             <h3>Items Ordered:</h3>
             <table class="items-table">
                 <thead>
@@ -117,10 +117,10 @@ INSERT INTO email_templates (name, subject, html_content, text_content, variable
                     {{items_table}}
                 </tbody>
             </table>
-            
+
             <h3>Shipping Address:</h3>
             <div>{{shipping_address}}</div>
-            
+
             <p>We will send you another email when your order ships.</p>
             <p>If you have any questions, please contact us at support@riyacollections.com</p>
         </div>
@@ -183,7 +183,7 @@ https://riyacollections.com',
         <div class="content">
             <p>Dear {{customer_name}},</p>
             <p>We have successfully received your payment for order #{{order_number}}.</p>
-            
+
             <div class="payment-details">
                 <h3>Payment Details</h3>
                 <p><strong>Payment ID:</strong> {{payment_id}}</p>
@@ -192,7 +192,7 @@ https://riyacollections.com',
                 <p><strong>Payment Date:</strong> {{payment_date}}</p>
                 <p><strong>Transaction ID:</strong> {{transaction_id}}</p>
             </div>
-            
+
             <p>Your order is now confirmed and will be processed shortly.</p>
             <p>Thank you for choosing Riya Collections!</p>
         </div>
@@ -248,16 +248,16 @@ https://riyacollections.com',
         </div>
         <div class="content">
             <p>Dear {{first_name}} {{last_name}},</p>
-            
+
             <div class="welcome-box">
                 <h3>Your account has been created successfully!</h3>
                 <p><strong>Email:</strong> {{email}}</p>
                 <p><strong>Registration Date:</strong> {{registration_date}}</p>
             </div>
-            
+
             <p>You can now log in to your account and start shopping for beautiful collections.</p>
             <p><a href="{{login_url}}" class="button">Login to Your Account</a></p>
-            
+
             <p>If you have any questions, feel free to contact our support team at {{support_email}}.</p>
             <p>Thank you for joining Riya Collections!</p>
         </div>
@@ -289,8 +289,3 @@ Riya Collections
 https://riyacollections.com',
 '["first_name", "last_name", "email", "registration_date", "login_url", "support_email"]',
 'Welcome email sent to new users after registration');
-
--- Create indexes for better performance
-CREATE INDEX idx_emails_status_scheduled ON emails(status, scheduled_at);
-CREATE INDEX idx_emails_template_status ON emails(template, status);
-CREATE INDEX idx_email_queue_available_priority ON email_queue(available_at, priority);

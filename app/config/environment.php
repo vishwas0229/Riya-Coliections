@@ -47,7 +47,7 @@ function loadEnvironmentVariables() {
             $value = trim($value, '"\'');
             
             // Set environment variable if not already set
-            if (!getenv($key)) {
+            if (getenv($key) === false) {
                 putenv("{$key}={$value}");
                 $_ENV[$key] = $value;
                 $_SERVER[$key] = $value;
@@ -321,7 +321,8 @@ function validateEnvironment() {
         'DB_HOST',
         'DB_NAME',
         'DB_USER',
-        'JWT_SECRET'
+        'JWT_SECRET',
+        'JWT_REFRESH_SECRET'
     ];
     
     $missing = [];
@@ -336,22 +337,13 @@ function validateEnvironment() {
         $message = 'Missing required environment variables: ' . implode(', ', $missing);
         error_log($message);
         
-        if (!isProduction()) {
-            throw new Exception($message);
-        }
+        throw new RuntimeException($message);
     }
-    
-    // Validate JWT secret strength
-    $jwtSecret = env('JWT_SECRET');
-    if ($jwtSecret && strlen($jwtSecret) < 32) {
-        $message = 'JWT_SECRET must be at least 32 characters long for security';
-        error_log($message);
-        
-        if (isProduction()) {
-            throw new Exception($message);
-        }
+    if (min(strlen(env('JWT_SECRET')), strlen(env('JWT_REFRESH_SECRET'))) < 32
+        || env('JWT_SECRET') === env('JWT_REFRESH_SECRET')) {
+        throw new RuntimeException('Set two distinct random JWT secrets of at least 32 characters.');
     }
-    
+
     return empty($missing);
 }
 
@@ -407,7 +399,4 @@ loadEnvironmentVariables();
 // Configure PHP settings
 configurePHP();
 
-// Validate environment (only in non-production for now)
-if (!isProduction()) {
-    validateEnvironment();
-}
+validateEnvironment();

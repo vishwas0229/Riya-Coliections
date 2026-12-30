@@ -188,13 +188,8 @@ class Product extends DatabaseModel {
             $sql .= " ORDER BY " . $orderBy;
             
             // Get total count for pagination
-            $countSql = str_replace(
-                "SELECT p.*, c.name as category_name, pi.image_url as primary_image, pi.alt_text as primary_image_alt",
-                "SELECT COUNT(DISTINCT p.id)",
-                $sql
-            );
-            $countSql = preg_replace('/ORDER BY.*$/', '', $countSql);
-            
+            $countSql = 'SELECT COUNT(DISTINCT p.id) ' .
+                substr($sql, strpos($sql, 'FROM products'), strpos($sql, ' ORDER BY') - strpos($sql, 'FROM products'));
             $total = (int)$this->db->fetchColumn($countSql, $params);
             
             // Add pagination

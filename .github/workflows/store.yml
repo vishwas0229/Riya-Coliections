@@ -1,0 +1,33 @@
+name: Store integration
+on:
+  push:
+    branches: [main, fix/storefront-checkout]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: riya_ci
+      DB_USER: root
+      DB_PASSWORD: root
+      APP_ENV: testing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check syntax
+        run: |
+          find public app deployment tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          find public -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Test a fresh store
+        run: |
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE riya_ci CHARACTER SET utf8mb4'
+          export JWT_SECRET=$(openssl rand -hex 32)
+          export JWT_REFRESH_SECRET=$(openssl rand -hex 32)
+          bash tests/store.sh
