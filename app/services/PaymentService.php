@@ -31,7 +31,7 @@ class PaymentService {
     
     public function __construct() {
         $this->db = Database::getInstance();
-        $this->razorpayService = getRazorpayService();
+        $this->razorpayService = null;
     }
     
     /**
@@ -101,7 +101,7 @@ class PaymentService {
                 'customer_id' => $orderData['customer_id'] ?? ''
             ];
             
-            $razorpayOrder = $this->razorpayService->createOrder($razorpayOrderData);
+            $razorpayOrder = ($this->razorpayService ??= getRazorpayService())->createOrder($razorpayOrderData);
             
             return [
                 'order_id' => $orderData['order_id'],
@@ -148,10 +148,10 @@ class PaymentService {
     public function verifyRazorpayPayment($paymentData) {
         try {
             // Validate payment data
-            $this->razorpayService->validatePaymentData($paymentData);
+            ($this->razorpayService ??= getRazorpayService())->validatePaymentData($paymentData);
             
             // Verify signature
-            $isValid = $this->razorpayService->verifyPaymentSignature(
+            $isValid = ($this->razorpayService ??= getRazorpayService())->verifyPaymentSignature(
                 $paymentData['razorpay_order_id'],
                 $paymentData['razorpay_payment_id'],
                 $paymentData['razorpay_signature']
@@ -162,7 +162,7 @@ class PaymentService {
             }
             
             // Get payment details from Razorpay
-            $razorpayPayment = $this->razorpayService->getPaymentDetails($paymentData['razorpay_payment_id']);
+            $razorpayPayment = ($this->razorpayService ??= getRazorpayService())->getPaymentDetails($paymentData['razorpay_payment_id']);
             
             // Update payment record
             $updateData = [
@@ -263,7 +263,7 @@ class PaymentService {
      */
     public function processWebhook($payload, $signature) {
         try {
-            $event = $this->razorpayService->processWebhook($payload, $signature);
+            $event = ($this->razorpayService ??= getRazorpayService())->processWebhook($payload, $signature);
             
             $eventType = $event['event'];
             $paymentEntity = $event['payload']['payment']['entity'] ?? null;
@@ -544,7 +544,7 @@ class PaymentService {
      * Generate Razorpay payment options for frontend
      */
     private function generateRazorpayOptions($orderData, $razorpayOrder) {
-        return $this->razorpayService->generatePaymentOptions([
+        return ($this->razorpayService ??= getRazorpayService())->generatePaymentOptions([
             'amount' => $orderData['amount'],
             'currency' => $orderData['currency'] ?? 'INR',
             'razorpay_order_id' => $razorpayOrder['id'],
@@ -600,18 +600,14 @@ class PaymentService {
             self::METHOD_RAZORPAY => [
                 'name' => 'Online Payment',
                 'description' => 'Pay securely using Credit/Debit Card, Net Banking, UPI, or Wallet',
-                'enabled' => true,
-                'methods' => $this->razorpayService->getSupportedMethods()
+                'enabled' => (bool)(env('RAZORPAY_KEY_ID') && env('RAZORPAY_KEY_SECRET')),
+                'methods' => RazorpayConfig::getConfig()['supported_methods']
             ],
             self::METHOD_COD => [
                 'name' => 'Cash on Delivery',
                 'description' => 'Pay when your order is delivered',
                 'enabled' => env('COD_ENABLED', true),
-                'charges' => [
-                    'percent' => env('COD_CHARGE_PERCENT', 2),
-                    'min' => env('COD_CHARGE_MIN', 20),
-                    'max' => env('COD_CHARGE_MAX', 100)
-                ]
+                'charges' => ['percent' => 0, 'min' => 0, 'max' => 0]
             ]
         ];
     }

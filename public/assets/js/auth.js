@@ -449,14 +449,14 @@ class AuthManager {
       form.classList.add('loading');
 
       // Make API request
-      const response = await ApiClient.prototype.request(API_CONFIG.ENDPOINTS.AUTH.LOGIN, {
+      const response = await api.request(API_CONFIG.ENDPOINTS.AUTH.LOGIN, {
         method: 'POST',
         body: JSON.stringify(loginData)
       });
 
       if (response.success) {
         // Store authentication data
-        this.handleAuthSuccess(response.data);
+        this.handleAuthSuccess(accountResponse(response).data);
         
         // Show success message
         if (window.NotificationManager) {
@@ -503,8 +503,8 @@ class AuthManager {
     // Get form data
     const formData = new FormData(form);
     const registerData = {
-      firstName: formData.get('firstName'),
-      lastName: formData.get('lastName'),
+      first_name: formData.get('firstName'),
+      last_name: formData.get('lastName'),
       email: formData.get('email'),
       password: formData.get('password'),
       phone: formData.get('phone') || null
@@ -516,14 +516,14 @@ class AuthManager {
       form.classList.add('loading');
 
       // Make API request
-      const response = await ApiClient.prototype.request(API_CONFIG.ENDPOINTS.AUTH.REGISTER, {
+      const response = await api.request(API_CONFIG.ENDPOINTS.AUTH.REGISTER, {
         method: 'POST',
         body: JSON.stringify(registerData)
       });
 
       if (response.success) {
         // Store authentication data
-        this.handleAuthSuccess(response.data);
+        this.handleAuthSuccess(accountResponse(response).data);
         
         // Show success message
         if (window.NotificationManager) {
@@ -564,10 +564,10 @@ class AuthManager {
   handleAuthSuccess(data) {
     // Store tokens
     if (data.tokens) {
-      CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.AUTH_TOKEN, data.tokens.accessToken);
+      CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.AUTH_TOKEN, data.tokens.access_token);
       
-      if (data.tokens.refreshToken) {
-        CONFIG_UTILS.setStorageItem('refresh_token', data.tokens.refreshToken);
+      if (data.tokens.refresh_token) {
+        CONFIG_UTILS.setStorageItem('refresh_token', data.tokens.refresh_token);
       }
     }
 
@@ -607,7 +607,7 @@ class AuthManager {
    */
   updateAuthState(isAuthenticated, user = null) {
     // Update global auth state
-    window.isAuthenticated = isAuthenticated;
+    window.isAuthenticated = () => Boolean(api.getAuthToken());
     window.currentUser = user;
 
     // Dispatch auth state change event
@@ -693,7 +693,7 @@ class AuthManager {
   async logout() {
     try {
       // Call logout API
-      await ApiClient.prototype.request(API_CONFIG.ENDPOINTS.AUTH.LOGOUT, {
+      await api.request(API_CONFIG.ENDPOINTS.AUTH.LOGOUT, {
         method: 'POST'
       });
     } catch (error) {

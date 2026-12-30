@@ -100,7 +100,7 @@ class Cart {
         if (response.success) {
           this.cartData = response.data;
           this.updateCartUI();
-          this.showAddedNotification(response.data.addedItem);
+          this.showNotification('Product added to cart', 'success');
           return response;
         } else {
           throw new Error(response.message);

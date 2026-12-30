@@ -3,7 +3,7 @@
  * Handles success, error, warning, and info messages
  */
 
-class NotificationManager {
+class NotificationCenter {
   constructor() {
     this.container = null;
     this.notifications = new Map();
@@ -445,7 +445,7 @@ class NotificationManager {
 }
 
 // Initialize notification manager
-const notificationManager = new NotificationManager();
+const notificationManager = new NotificationCenter();
 
 // Export for global access
 window.NotificationManager = notificationManager;
@@ -457,3 +457,4 @@ window.notify = {
   info: (message, options) => notificationManager.info(message, options),
   hideAll: () => notificationManager.hideAll()
 };
+window.showNotification = (message, type) => notificationManager.show(message, type);

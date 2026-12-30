@@ -435,7 +435,7 @@ class PaymentController {
         try {
             $methods = $this->paymentService->getSupportedPaymentMethods();
             
-            Response::success($methods, 'Payment methods retrieved successfully');
+            Response::success('Payment methods retrieved successfully', $methods);
             
         } catch (Exception $e) {
             Logger::error('Failed to get payment methods', [

@@ -1,0 +1,56 @@
+const { chromium } = require('playwright-core');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const origin = 'http://127.0.0.1:8010';
+
+async function shop(browser) {
+  const page = await browser.newPage({baseURL:origin});
+  page.setDefaultTimeout(4500);
+  const errors = [];
+  page.on('pageerror', e => {console.log(e.stack.slice(0,380)); errors.push(e.message)});
+  page.on('console', m => {if(m.type()==='error' && !m.text().includes('Failed to load resource')) console.log(m.text().slice(0,200))});
+  page.on('response', r => { if(r.url().includes('/api/')) console.log(r.request().method(),new URL(r.url()).pathname,r.status()) });
+  await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+  const buyer = {firstName:'Demo',lastName:'Customer', phone:'9876543210'};
+  const credentials = {email:'shopper@example.com',password:'Test!1'+randomUUID()};
+  async function fill(fields) {
+    for(const [name,value] of Object.entries(fields)) await page.fill('[name="'+name+'"]',value);
+  }
+  await page.goto('/');
+  await page.waitForSelector('.product__card');
+  await page.goto('/pages/register.html');
+  await fill({...buyer,...credentials,confirmPassword:credentials.password});
+  await page.locator('#terms-agreement').evaluate(el=>el.click());
+  await page.click('#register-btn');
+  await page.waitForFunction(()=>!!localStorage.riya_auth_token);
+  await page.evaluate(()=>localStorage.clear());
+  await page.goto('/pages/login.html');
+  await fill(credentials);
+  await page.click('#login-btn');
+  await page.waitForFunction(()=>!!localStorage.riya_auth_token);
+  await page.goto('/pages/products.html');
+  await page.waitForSelector('.product-card');
+  await page.goto('/pages/product.html?id=1');
+  const added = page.waitForResponse(r=>r.url().endsWith('/cart/add'));
+  await page.click('#add-to-cart-btn');
+  assert.equal((await added).status(),200);
+  await page.goto('/pages/cart.html');
+  await page.waitForSelector('#cart-items-list .quantity-input');
+  await page.reload();
+  await page.click('#checkout-btn');
+  await page.waitForURL('**/checkout.html');
+  await fill({...buyer,addressLine1:'Test Road',city:'Delhi',postalCode:'110001'});
+  await page.selectOption('#state','Delhi');
+  await page.click('#continue-to-payment');
+  await page.click('#continue-to-review');
+  await page.click('#place-order-btn');
+  await page.waitForSelector('#order-confirmation-details .info-value');
+  await page.goto('/pages/profile.html#orders');
+  await page.waitForSelector('.order-number');
+  assert.deepEqual(errors,[]);
+  console.log('Browser shopping flow passed');
+}
+(async()=>{
+  const browser=await chromium.launch({channel:'chrome'});
+  try {await shop(browser)} finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

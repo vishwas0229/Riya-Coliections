@@ -16,6 +16,7 @@ jobs:
       DB_USER: root
       DB_PASSWORD: root
       APP_ENV: testing
+      RUN_BROWSER: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +25,7 @@ jobs:
         run: |
           find public app deployment tests -name '*.php' -print0 | xargs -0 -n1 php -l
           find public -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
       - name: Test a fresh store
         run: |
           sudo systemctl start mysql

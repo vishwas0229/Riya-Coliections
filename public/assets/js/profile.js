@@ -275,7 +275,7 @@ class ProfileManager {
     try {
       // Load orders for stats
       const ordersResponse = await ApiService.orders.getAll({ limit: 100 });
-      this.orders = ordersResponse.orders || [];
+      this.orders = ordersResponse.data.orders || [];
 
       // Load addresses for count
       const addressesResponse = await ApiService.addresses.getAll();
@@ -307,7 +307,7 @@ class ProfileManager {
     const totalOrders = this.orders.length;
     const totalSpent = this.orders.reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
     const pendingOrders = this.orders.filter(order => 
-      ['placed', 'processing', 'shipped', 'out_for_delivery'].includes(order.status)
+      ['pending', 'confirmed', 'placed', 'processing', 'shipped', 'out_for_delivery'].includes(order.status)
     ).length;
     const savedAddresses = this.addresses.length;
 
@@ -419,7 +419,7 @@ class ProfileManager {
 
       // Fetch orders
       const response = await ApiService.orders.getAll(params);
-      const orders = response.orders || [];
+      const orders = response.data.orders || [];
       const pagination = response.pagination || {};
 
       if (orders.length === 0) {
@@ -589,7 +589,7 @@ class ProfileManager {
       this.showLoading();
       
       const response = await ApiService.orders.getById(orderId);
-      const order = response.order;
+      const order = response.data;
 
       this.showOrderDetailModal(order);
       

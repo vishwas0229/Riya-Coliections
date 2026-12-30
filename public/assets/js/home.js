@@ -205,11 +205,7 @@ class HomePage {
    */
   async loadFeaturedProducts() {
     try {
-      const response = await ApiService.products.getAll({
-        limit: 20,
-        sortBy: 'created_at',
-        sortOrder: 'desc'
-      });
+      const response = await ApiService.products.featured();
       
       if (response.success) {
         this.featuredProducts = response.data.products;
@@ -268,9 +264,9 @@ class HomePage {
            data-category-id="${category.id}"
            style="animation-delay: ${index * 0.1}s">
         <div class="category__image lazy-image-container">
-          <img data-lazy-src="${category.imageUrl || `assets/categories/${category.name.replace(/\s+/g, '_')}.png`}" 
+          <img loading="lazy" src="${category.imageUrl || `assets/categories/${category.name.replace(/\s+/g, '_')}.png`}" 
                alt="${category.name}" 
-               class="category__img lazy-loading responsive-image"
+               class="category__img responsive-image"
                data-width="400"
                data-height="300">
           <div class="category__overlay brand-overlay"></div>
@@ -322,9 +318,9 @@ class HomePage {
     const productsHTML = filteredProducts.map(product => `
       <div class="product__card" data-product-id="${product.id}">
         <div class="product__image lazy-image-container">
-          <img data-lazy-src="${product.primaryImage || 'assets/placeholder.jpg'}" 
+          <img loading="lazy" src="${product.primaryImage || 'assets/placeholder.jpg'}" 
                alt="${product.name}" 
-               class="product__img lazy-loading"
+               class="product__img"
                data-width="300"
                data-height="300">
           ${product.isNew ? '<span class="product__badge product__badge--new">New</span>' : ''}
@@ -351,7 +347,7 @@ class HomePage {
           </div>
           <div class="product__rating">
             <div class="product__stars">
-              ${this.generateStars(product.rating || 4.5)}
+              ${this.generateStars(product.rating || 0)}
             </div>
             <span class="product__rating-count">(${product.reviewCount || 0})</span>
           </div>

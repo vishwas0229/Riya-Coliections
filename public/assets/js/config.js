@@ -21,7 +21,7 @@ const DEFAULT_API_CONFIG = {
     PRODUCTS: '/products',
     PRODUCT_DETAIL: '/products/:id',
     PRODUCT_IMAGES: '/products/:id/images',
-    CATEGORIES: '/products/categories/all',
+    CATEGORIES: '/categories',
     
     // Authentication
     AUTH: {
@@ -29,7 +29,7 @@ const DEFAULT_API_CONFIG = {
       REGISTER: '/auth/register',
       LOGOUT: '/auth/logout',
       PROFILE: '/auth/profile',
-      ADMIN_LOGIN: '/auth/admin/login',
+      ADMIN_LOGIN: '/admin/login',
       ADMIN_REGISTER: '/auth/admin/register'
     },
     
@@ -40,16 +40,16 @@ const DEFAULT_API_CONFIG = {
       STATS_PRODUCTS: '/admin/stats/products',
       PRODUCTS: '/products',
       PRODUCT_DETAIL: '/products/:id',
-      PRODUCT_CREATE: '/products',
-      PRODUCT_UPDATE: '/products/:id',
-      PRODUCT_DELETE: '/products/:id',
-      PRODUCT_IMAGES: '/products/:id/images',
-      PRODUCT_IMAGE_UPDATE: '/products/:productId/images/:imageId',
-      PRODUCT_IMAGE_DELETE: '/products/:productId/images/:imageId',
-      CATEGORIES: '/products/categories/all',
-      CATEGORY_CREATE: '/products/categories',
-      CATEGORY_UPDATE: '/products/categories/:id',
-      CATEGORY_DELETE: '/products/categories/:id'
+      PRODUCT_CREATE: '/admin/products',
+      PRODUCT_UPDATE: '/admin/products/:id',
+      PRODUCT_DELETE: '/admin/products/:id',
+      PRODUCT_IMAGES: '/admin/products/:id/images',
+      PRODUCT_IMAGE_UPDATE: '/admin/products/:productId/images/:imageId',
+      PRODUCT_IMAGE_DELETE: '/admin/products/:productId/images/:imageId',
+      CATEGORIES: '/categories',
+      CATEGORY_CREATE: '/admin/categories',
+      CATEGORY_UPDATE: '/admin/categories/:id',
+      CATEGORY_DELETE: '/admin/categories/:id'
     },
     
     // Cart
@@ -121,7 +121,7 @@ const DEFAULT_APP_CONFIG = {
   
   // Image settings
   IMAGES: {
-    PLACEHOLDER: '/assets/placeholder.jpg', // Updated path for integrated structure
+    PLACEHOLDER: '/assets/logo.svg', // Updated path for integrated structure
     LAZY_LOAD_THRESHOLD: 100, // pixels
     SUPPORTED_FORMATS: ['jpg', 'jpeg', 'png', 'webp'],
     MAX_SIZE: 5242880, // 5MB default
@@ -700,15 +700,6 @@ const CONFIG_UTILS = {
   
   // Legacy compatibility
   window.IS_DEVELOPMENT = CONFIG_UTILS.isDevelopment();
-  
-  // Load server configuration asynchronously
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      CONFIG_LOADER.loadServerConfig();
-    });
-  } else {
-    CONFIG_LOADER.loadServerConfig();
-  }
   
   // Console welcome message
   if (CONFIG_UTILS.isDevelopment() || window.ENVIRONMENT?.DEBUG_MODE) {

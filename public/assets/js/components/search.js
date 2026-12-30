@@ -412,19 +412,19 @@ class Search {
         <div class="search-categories">
           <h3>Browse Categories</h3>
           <div class="search-category-list">
-            <a href="pages/products.html?category=1" class="search-category-item">
+            <a href="/pages/products.html?category=1" class="search-category-item">
               <i class="ri-palette-line"></i>
               <span>Face Makeup</span>
             </a>
-            <a href="pages/products.html?category=2" class="search-category-item">
+            <a href="/pages/products.html?category=2" class="search-category-item">
               <i class="ri-heart-line"></i>
               <span>Lip Care</span>
             </a>
-            <a href="pages/products.html?category=3" class="search-category-item">
+            <a href="/pages/products.html?category=3" class="search-category-item">
               <i class="ri-scissors-line"></i>
               <span>Hair Care</span>
             </a>
-            <a href="pages/products.html?category=4" class="search-category-item">
+            <a href="/pages/products.html?category=4" class="search-category-item">
               <i class="ri-drop-line"></i>
               <span>Skin Care</span>
             </a>
@@ -478,7 +478,7 @@ class Search {
     const browseBtn = searchResults.querySelector('.search-browse-all');
     if (browseBtn) {
       DOMUtils.addEventListener(browseBtn, 'click', () => {
-        window.location.href = 'pages/products.html';
+        window.location.href = '/pages/products.html';
       });
     }
   }
@@ -619,14 +619,14 @@ class Search {
    */
   navigateToSearchResults(query) {
     this.saveRecentSearch(query);
-    window.location.href = `pages/products.html?search=${encodeURIComponent(query)}`;
+    window.location.href = `/pages/products.html?search=${encodeURIComponent(query)}`;
   }
 
   /**
    * Navigate to product page
    */
   navigateToProduct(productId) {
-    window.location.href = `pages/product.html?id=${productId}`;
+    window.location.href = `/pages/product.html?id=${productId}`;
   }
 
   /**

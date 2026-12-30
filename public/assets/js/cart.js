@@ -541,7 +541,7 @@ class CartPage {
     const shippingCost = (subtotal - discountAmount) >= 500 ? 0 : 50;
     
     // Calculate tax (18% GST)
-    const taxableAmount = subtotal - discountAmount + shippingCost;
+    const taxableAmount = subtotal - discountAmount;
     const taxAmount = taxableAmount * 0.18;
     
     // Calculate total
@@ -837,21 +837,15 @@ class CartPage {
     try {
       this.hideClearCartModal();
       
-      // Clear locally first
+      if (isAuthenticated()) await ApiService.cart.clear();
       this.cartData = { items: [], subtotal: 0, total: 0, itemCount: 0 };
       this.appliedCoupon = null;
       
       this.renderCart();
       this.updateCartSummary();
       
-      // Clear on server if authenticated
-      if (isAuthenticated()) {
-        // This would be an API call to clear cart
-        // await ApiService.cart.clear();
-      } else {
-        this.saveLocalCart();
-      }
-      
+      if (!isAuthenticated()) this.saveLocalCart();
+
       this.showSuccess('Cart cleared successfully');
       
       // Dispatch cart updated event
