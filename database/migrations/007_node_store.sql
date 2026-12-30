@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS store_sessions (
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS store_outbox (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, event_key VARCHAR(190) NOT NULL UNIQUE,
+  order_id INT NOT NULL, INDEX delivery_order(order_id,recipient,id),
   recipient VARCHAR(255) NOT NULL, subject VARCHAR(240) NOT NULL, body TEXT NOT NULL,
   attempts INT NOT NULL DEFAULT 0, available_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   sent_at DATETIME, last_error VARCHAR(64), INDEX due(sent_at,available_at)

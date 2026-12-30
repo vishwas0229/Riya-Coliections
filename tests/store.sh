@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ${APP_ENV:-} == testing && ${DB_NAME:-} == riya_ci && ${DB_HOST:-} == 127.0.0.1 ]] || exit 1
+export JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 32)}"
 export SMTP_HOST=127.0.0.1 SMTP_PORT=2526 SMTP_SECURE=false SMTP_FROM=shop@example.test
 export PORT=8010 HOST=127.0.0.1 APP_URL=http://127.0.0.1:8010
 export STORE_NOTIFY_EMAIL=orders@example.test

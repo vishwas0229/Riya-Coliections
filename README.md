@@ -1,53 +1,48 @@
 # Riya Collections
 
-A cosmetics storefront with a PHP API, MySQL, and HTML, CSS and JavaScript pages. The catalog, customer accounts, signed-in cart, saved addresses, orders and admin dashboard use the same origin. PHP and MySQL must be available on the host. GitHub Pages can only serve the static files.
+Riya Collections is a cosmetics storefront with a Node.js and Express API, a MySQL database and a vanilla HTML, CSS and JavaScript frontend. One Node process serves both `public/` and `/api`.
+
+**Cash on Delivery (COD) is the only active payment method.** Customers pay at delivery. The server calculates prices from the catalog, reserves stock and creates one pending payment per order. Admins record collection after delivery. Cancelling an eligible order restores stock. There is no online checkout, SDK or gateway endpoint.
 
 ## Run locally
 
-Use PHP 8.2 or newer with PDO MySQL, mbstring, OpenSSL and cURL, and MySQL 8. Install GD with PNG and WebP support for thumbnail generation. Use Node.js 20+ and Chrome for the browser checks.
+Use Node.js 24, npm and MySQL 8. Create an empty database named `riya_collections` using utf8mb4 and a dedicated MySQL user with permissions on that database. For an existing installation, follow the [upgrade guide](DEPLOY_NOW.md) first.
 
-1. Create an empty MySQL database such as `riya_collections` with `utf8mb4` and a database user with access to that database.
-2. Copy `.env.example` to `.env` in the repository root. Set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. For `JWT_SECRET` and `JWT_REFRESH_SECRET`, generate two different random values with the following command. Keep the values private.
-
-```bash
-php -r 'echo bin2hex(random_bytes(32)), PHP_EOL, bin2hex(random_bytes(32)), PHP_EOL;'
+```sh
+npm ci
+cp .env.example .env
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-3. From the repository root, run the migrations. To try sample products, run the optional commands below before starting the server.
+In PowerShell use `Copy-Item .env.example .env` in place of `cp`. Set `JWT_SECRET` to the generated value in your private `.env`. Fill in `DB_USER`, `DB_PASSWORD` and any host or database overrides. Configure email as described below.
 
-```bash
-php app/config/database/migrate.php migrate
-php app/config/database/migrate.php status
-php -S 127.0.0.1:8000 -t public public/index.php
+```sh
+npm run migrate
+npm start
 ```
 
-Open [the shop](http://127.0.0.1:8000/) and check [API health](http://127.0.0.1:8000/api/health). The built-in PHP server is for local development.
+Open [the store](http://127.0.0.1:8000/) and check [API health](http://127.0.0.1:8000/api/health). Use `npm run dev` to restart automatically during development. On an empty development catalog, optionally run `npm run seed:demo` for 44 sample products and WebP previews. Use `npm run thumbnails` to rebuild previews without adding products.
 
-### Optional sample catalog
+Register a customer using the storefront. For a fresh installation, verify the owner account yourself, then grant its exact user ID the `admin` role in MySQL. Existing admin accounts retain their roles. Sign in at [/admin](http://127.0.0.1:8000/admin).
 
-```bash
-php -d memory_limit=512M database/build-thumbnails.php
-php database/seed-demo.php
-```
+## SMTP email
 
-The seed command requires an empty catalog in `development` or `testing`. It creates four categories and 44 listings from the included images with **fictional prices and inventory**. The thumbnail build is independent of the seed command. It writes WebP previews to `public/assets/thumbnails` and keeps the original PNGs for product detail. Rebuild after changing images.
+| Setting | Value |
+| --- | --- |
+| `APP_URL` | Store origin used in email links, including https in production |
+| `SMTP_HOST` | Provider's outgoing mail host |
+| `SMTP_PORT` and `SMTP_SECURE` | `587` and `false` for required STARTTLS, or `465` and `true` for implicit TLS |
+| `SMTP_USER` and `SMTP_PASS` | Provider login and SMTP password or app password |
+| `SMTP_FROM` | Authorized sender address |
+| `STORE_NOTIFY_EMAIL` | Optional store inbox receiving separate order notifications |
 
-### Try a purchase
+Use `npm run smtp:verify` to check the connection and login without sending mail. Restart Node after editing the environment.
 
-Register, sign in, select an item and reload the cart. Checkout supports saved and new addresses. A cash-on-delivery order starts confirmed with payment pending. The current calculation adds 18% tax on the subtotal and ₹50 shipping below ₹500. Confirm pricing with the store before launch. The wishlist belongs to the signed-in account in the current browser.
+Customers receive order confirmation, status changes, cancellations and COD receipts. The order and email queue entries commit together. The worker retries failed deliveries up to eight total attempts. Development without `SMTP_HOST` leaves messages queued. Use a separate development database and test inbox to avoid sending test orders later. Password reset emails go directly to the customer, require SMTP and contain a single-use link valid for 30 minutes.
 
-To try the admin dashboard on a **local test database**, first register an account you control. A database operator can grant that account the admin role. Replace the sample email below and check that exactly one intended row is updated.
+## Tests
 
-```sql
-UPDATE users SET role = 'admin' WHERE email = 'owner@example.test';
-```
+- `npm test` runs pricing, cart validation and bcrypt compatibility checks without MySQL.
+- The [integration workflow](.github/workflows/store.yml) installs from the lockfile and runs link, MySQL, API, local SMTP and Chrome checks. It also seeds and restores the demo database. `npm run test:store` is for an isolated Linux test environment with a disposable `riya_ci` database. See the workflow for exact environment settings.
 
-Sign in again at [admin login](http://127.0.0.1:8000/admin). Use Orders to move a confirmed order through processing, shipped and delivered. Record cash only after collection.
-
-## Verification
-
-[Store integration](.github/workflows/store.yml) uses disposable MySQL databases, generated test secrets and a local PHP server. It checks HTML references, PHP and JS syntax, three router suites, customer and admin APIs, Chrome shopping and admin flows, cancellation, stock, price totals, repeated submissions and payment callbacks. See [the browser test](tests/browser.cjs) and [the offline payment checks](tests/payment-flow.php). The workflow also builds thumbnails and restores a sample backup. The router suites are a subset of the older PHPUnit tests.
-
-## Deployment
-
-Read [the release guide](deployment/README.md) before updating a running installation. Back up existing data and local configuration before switching branches. Review previously tracked credentials and replace any real secrets. [License](LICENSE)
+The [deployment guide](DEPLOY_NOW.md) covers backups, migration, deployment and rollback.

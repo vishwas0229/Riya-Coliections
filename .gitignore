@@ -8,7 +8,6 @@
 *.p12
 .npmrc
 /storage/credentials/*
-!/storage/credentials/.htaccess
 
 # Node.js and build output
 node_modules/
@@ -35,11 +34,7 @@ playwright-report/
 /tmp/
 *.sql.gz
 *.dump
-/vendor/
-/app/logs/
-/app/cache/
-/app/storage/
-.phpunit.result.cache
+/*.sql
 .DS_Store
 Thumbs.db
 .idea/

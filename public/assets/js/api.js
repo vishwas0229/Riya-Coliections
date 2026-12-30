@@ -342,7 +342,7 @@ class ApiClient {
 // Create API client instance
 const api = new ApiClient();
 
-// Keep the PHP response envelope intact and adapt only fields used by the views.
+// Keep the API response envelope intact and adapt only fields used by the views.
 function viewFields(record) {
   const result = { ...record };
   for (const [key, value] of Object.entries(record)) {

@@ -35,8 +35,16 @@ jobs:
           sudo systemctl start mysql
           export MYSQL_PWD="$DB_PASSWORD"
           mysql -uroot -e 'CREATE DATABASE riya_ci CHARACTER SET utf8mb4'
-          export JWT_SECRET=$(openssl rand -hex 32)
           npm run test:store
+          mysql -uroot -e 'CREATE DATABASE riya_upgrade CHARACTER SET utf8mb4'
+          export DB_NAME=riya_upgrade
+          for migration in database/migrations/00[1-6]*.sql; do
+            mysql -uroot riya_upgrade < "$migration"
+          done
+          mysql -uroot riya_upgrade -e "INSERT INTO users(email,first_name,last_name,password_hash,role) VALUES ('old@example.test','Test','Owner','legacy-fixture','admin')"
+          npm run migrate
+          test "$(mysql -uroot -N riya_upgrade -e "SELECT COUNT(*) FROM users WHERE email='old@example.test' AND role='admin' AND password_hash='legacy-fixture'")" = 1
+          echo 'Previous schema upgrade retained the user, password hash and admin role'
           mysql -uroot -e 'CREATE DATABASE riya_demo CHARACTER SET utf8mb4'
           export DB_NAME=riya_demo
           npm run migrate

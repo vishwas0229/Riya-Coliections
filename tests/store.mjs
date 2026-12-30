@@ -1,132 +1,198 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {readFileSync} from 'node:fs';
-import {randomUUID} from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 
-const sql = query => execFileSync('mysql', ['-h',process.env.DB_HOST,'-u',process.env.DB_USER,'-N',process.env.DB_NAME,'-e',query],
-  {env:{...process.env,MYSQL_PWD:process.env.DB_PASSWORD},encoding:'utf8'}).trim();
+const sql = (query) =>
+  execFileSync(
+    'mysql',
+    ['-h', process.env.DB_HOST, '-u', process.env.DB_USER, '-N', process.env.DB_NAME, '-e', query],
+    { env: { ...process.env, MYSQL_PWD: process.env.DB_PASSWORD }, encoding: 'utf8' },
+  ).trim();
 const origin = 'http://127.0.0.1:8010';
 let token;
-async function api(method, path, body, expected=200) {
-  const headers = {'Content-Type':'application/json'};
+async function api(method, path, body, expected = 200) {
+  const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
-  const res = await fetch(origin+'/api'+path,{method,headers,body:JSON.stringify(body)});
+  const res = await fetch(origin + '/api' + path, { method, headers, body: JSON.stringify(body) });
   const raw = await res.text();
   let json;
-  try { json = JSON.parse(raw); }
-  catch { throw new Error(path+' invalid JSON '+raw.slice(0,140)); }
-  assert.equal(res.status, expected, path+' '+res.status+' '+String(json.message).slice(0,160));
-  assert.equal(json.success, expected<400, path);
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new Error(path + ' invalid JSON ' + raw.slice(0, 140));
+  }
+  assert.equal(res.status, expected, path + ' ' + res.status + ' ' + String(json.message).slice(0, 160));
+  assert.equal(json.success, expected < 400, path);
   console.log(method, path, res.status);
   return json.data;
 }
-await api('GET','/health');
-assert.deepEqual(Object.keys(await api('GET','/payments/methods')),['cod']);
-await api('GET','/products?page=1&per_page=12');
-sql("INSERT INTO categories(name) VALUES ('Skincare'); INSERT INTO products(name,price,stock_quantity,category_id,is_featured) VALUES ('Test Serum',250,5,1,1),('Face wash',400,1,1,0)");
-assert.equal((await api('GET','/products')).length,2);
-await api('GET','/products/featured');
-await api('GET','/products/search?q=Serum');
-await api('GET','/categories');
-const account={first_name:'Demo',last_name:'Buyer',email:'buyer@example.com',password:process.env.STORE_TEST_PASSWORD};
-const user=await api('POST','/auth/register',account,201);
-token=(await api('POST','/auth/login',account)).tokens.access_token;
-await api('GET','/auth/profile');
-await api('GET','/admin/orders',undefined,403);
-await api('GET','/admin/products',undefined,403);
-await api('POST','/cart/add',{productId:2,quantity:1});
-await api('DELETE','/cart/remove/2');
-assert.equal((await api('GET','/cart')).items.length,0);
-await api('POST','/cart/add',{productId:2,quantity:1});
-await api('DELETE','/cart/clear');
-assert.equal((await api('GET','/cart')).items.length,0);
-await api('POST','/cart/add',{productId:1,quantity:1});
-await api('PUT','/cart/update',{productId:1,quantity:2});
-assert.equal((await api('GET','/cart')).items[0].quantity,2);
-const address={firstName:'Demo',lastName:'Buyer',phone:'9876543210',addressLine1:'Test Road',city:'Delhi',state:'Delhi',postalCode:'110001',type:'home',isDefault:true};
-const saved=(await api('POST','/addresses',address,201)).address;
-assert.equal((await api('GET','/addresses')).addresses[0].id,saved.id);
-const extra=(await api('POST','/addresses',{...address,isDefault:false},201)).address;
-assert.equal((await api('PUT','/addresses/'+extra.id,{addressLine1:'Other Road'})).address.address_line1,'Other Road');
-await api('DELETE','/addresses/'+extra.id);
-assert.equal((await api('GET','/addresses')).addresses.length,1);
-await api('POST','/addresses',{...address,isDefault:false,isSaved:false},201);
-assert.equal((await api('GET','/addresses')).addresses.length,1);
-const orderInput={payment_method:'cod',shipping_address_id:saved.id,items:[{product_id:1,quantity:2}],checkout_key:randomUUID()};
-await api('POST','/orders',{...orderInput,payment_method:'razorpay'},422);
-await api('POST','/payments/razorpay/create',{},404);
-assert.equal(sql('SELECT COUNT(*) FROM orders'),'0');
-const order=await api('POST','/orders',orderInput,201);
-assert.equal(order.total_amount,590);
-await api('POST','/orders',{...orderInput,items:[{product_id:1,quantity:1}]},409);
-assert.equal(order.status,'confirmed');
-assert.equal((await api('POST','/payments/cod',{order_id:order.id})).order.id,order.id);
-assert.equal(order.payment_status,'pending');
-assert.equal((await api('POST','/orders',orderInput)).id,order.id);
-assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'),'3');
-assert.equal((await api('GET','/cart')).items.length,0);
-assert.equal(sql('SELECT COUNT(*) FROM order_status_history'),'1');
-await api('GET','/orders');
-await api('GET','/orders/'+order.id);
-const second = await api('POST','/orders',{...orderInput,checkout_key:randomUUID()},201);
-assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'),'1');
-await api('PUT','/orders/'+second.id+'/cancel',{});
-await api('PUT','/orders/'+second.id+'/cancel',{},409);
-assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'),'3');
-const replacement = (await api('PUT','/addresses/'+saved.id,{addressLine1:'Updated Road'})).address;
-assert.notEqual(replacement.id,saved.id);
-assert.equal((await api('GET','/addresses')).addresses[0].address_line1,'Updated Road');
-assert.equal((await api('GET','/orders/1')).shipping_address.address_line1,'Test Road');
+await api('GET', '/health');
+assert.deepEqual(Object.keys(await api('GET', '/payments/methods')), ['cod']);
+await api('GET', '/products?page=1&per_page=12');
+sql(
+  "INSERT INTO categories(name) VALUES ('Skincare'); INSERT INTO products(name,price,stock_quantity,category_id,is_featured) VALUES ('Test Serum',250,5,1,1),('Face wash',400,1,1,0)",
+);
+assert.equal((await api('GET', '/products')).length, 2);
+await api('GET', '/products/featured');
+await api('GET', '/products/search?q=Serum');
+await api('GET', '/categories');
+const account = {
+  first_name: 'Demo',
+  last_name: 'Buyer',
+  email: 'buyer@example.com',
+  password: process.env.STORE_TEST_PASSWORD,
+};
+const user = await api('POST', '/auth/register', account, 201);
+token = (await api('POST', '/auth/login', account)).tokens.access_token;
+await api('GET', '/auth/profile');
+await api('GET', '/admin/orders', undefined, 403);
+await api('GET', '/admin/products', undefined, 403);
+await api('POST', '/cart/add', { productId: 2, quantity: 1 });
+await api('DELETE', '/cart/remove/2');
+assert.equal((await api('GET', '/cart')).items.length, 0);
+await api('POST', '/cart/add', { productId: 2, quantity: 1 });
+await api('DELETE', '/cart/clear');
+assert.equal((await api('GET', '/cart')).items.length, 0);
+await api('POST', '/cart/add', { productId: 1, quantity: 1 });
+await api('PUT', '/cart/update', { productId: 1, quantity: 2 });
+assert.equal((await api('GET', '/cart')).items[0].quantity, 2);
+const address = {
+  firstName: 'Demo',
+  lastName: 'Buyer',
+  phone: '9876543210',
+  addressLine1: 'Test Road',
+  city: 'Delhi',
+  state: 'Delhi',
+  postalCode: '110001',
+  type: 'home',
+  isDefault: true,
+};
+const saved = (await api('POST', '/addresses', address, 201)).address;
+assert.equal((await api('GET', '/addresses')).addresses[0].id, saved.id);
+const extra = (await api('POST', '/addresses', { ...address, isDefault: false }, 201)).address;
+assert.equal(
+  (await api('PUT', '/addresses/' + extra.id, { addressLine1: 'Other Road' })).address.address_line1,
+  'Other Road',
+);
+await api('DELETE', '/addresses/' + extra.id);
+assert.equal((await api('GET', '/addresses')).addresses.length, 1);
+await api('POST', '/addresses', { ...address, isDefault: false, isSaved: false }, 201);
+assert.equal((await api('GET', '/addresses')).addresses.length, 1);
+const orderInput = {
+  payment_method: 'cod',
+  shipping_address_id: saved.id,
+  items: [{ product_id: 1, quantity: 2 }],
+  checkout_key: randomUUID(),
+};
+await api('POST', '/orders', { ...orderInput, payment_method: 'razorpay' }, 422);
+await api('POST', '/payments/razorpay/create', {}, 404);
+assert.equal(sql('SELECT COUNT(*) FROM orders'), '0');
+const order = await api('POST', '/orders', orderInput, 201);
+assert.equal(order.total_amount, 590);
+await api('POST', '/orders', { ...orderInput, items: [{ product_id: 1, quantity: 1 }] }, 409);
+assert.equal(order.status, 'confirmed');
+assert.equal((await api('POST', '/payments/cod', { order_id: order.id })).order.id, order.id);
+assert.equal(order.payment_status, 'pending');
+assert.equal((await api('POST', '/orders', orderInput)).id, order.id);
+assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '3');
+assert.equal((await api('GET', '/cart')).items.length, 0);
+assert.equal(sql('SELECT COUNT(*) FROM order_status_history'), '1');
+await api('GET', '/orders');
+await api('GET', '/orders/' + order.id);
+const second = await api('POST', '/orders', { ...orderInput, checkout_key: randomUUID() }, 201);
+assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '1');
+await api('PUT', '/orders/' + second.id + '/cancel', {});
+await api('PUT', '/orders/' + second.id + '/cancel', {}, 409);
+assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '3');
+const replacement = (await api('PUT', '/addresses/' + saved.id, { addressLine1: 'Updated Road' })).address;
+assert.notEqual(replacement.id, saved.id);
+assert.equal((await api('GET', '/addresses')).addresses[0].address_line1, 'Updated Road');
+assert.equal((await api('GET', '/orders/1')).shipping_address.address_line1, 'Test Road');
 sql("UPDATE users SET role='admin' WHERE id=1");
-token=(await api('POST','/admin/login',account)).tokens.access_token;
-await api('GET','/admin/orders');
-await api('GET','/admin/users');
-await api('GET','/admin/dashboard');
-await api('PUT','/payments/cod/confirm/1',{},400);
-for (const status of ['processing','shipped','delivered']) await api('PUT','/orders/1/status',{status});
-await api('PUT','/payments/cod/confirm/1',{});
-assert.equal((await api('GET','/orders/1')).payment_status,'paid');
-const draft = await api('POST','/admin/products',{name:'Draft product',price:111,stock_quantity:0,is_active:false},201);
-assert.equal((await api('GET','/admin/products?status=inactive&out_of_stock=1'))[0].id,draft.id);
-assert.equal((await api('GET','/products?search=Draft')).length,0);
+token = (await api('POST', '/admin/login', account)).tokens.access_token;
+await api('GET', '/admin/orders');
+await api('GET', '/admin/users');
+await api('GET', '/admin/dashboard');
+await api('PUT', '/payments/cod/confirm/1', {}, 400);
+for (const status of ['processing', 'shipped', 'delivered']) await api('PUT', '/orders/1/status', { status });
+await api('PUT', '/payments/cod/confirm/1', {});
+assert.equal((await api('GET', '/orders/1')).payment_status, 'paid');
+const draft = await api(
+  'POST',
+  '/admin/products',
+  { name: 'Draft product', price: 111, stock_quantity: 0, is_active: false },
+  201,
+);
+assert.equal((await api('GET', '/admin/products?status=inactive&out_of_stock=1'))[0].id, draft.id);
+assert.equal((await api('GET', '/products?search=Draft')).length, 0);
 const upload = new FormData();
-upload.append('images[]',new Blob([readFileSync('public/assets/hero-img-optimized.jpg')],{type:'image/jpeg'}),'sample.jpg');
-const uploaded = await fetch(origin+'/api/admin/products/'+draft.id+'/images',{
-  method:'POST', headers:{Authorization:'Bearer '+token}, body:upload
+upload.append(
+  'images[]',
+  new Blob([readFileSync('public/assets/hero-img-optimized.jpg')], { type: 'image/jpeg' }),
+  'sample.jpg',
+);
+const uploaded = await fetch(origin + '/api/admin/products/' + draft.id + '/images', {
+  method: 'POST',
+  headers: { Authorization: 'Bearer ' + token },
+  body: upload,
 });
-assert.equal(uploaded.status,200,'Admin image upload failed');
-const [image] = (await api('GET','/admin/products/'+draft.id+'/images')).images;
-assert.equal(Number(image.is_primary),1);
-assert.equal((await fetch(origin+image.image_url)).headers.get('content-type'),'image/jpeg');
-await api('GET','/products/'+draft.id+'/images',undefined,404);
-assert.equal((await api('GET','/products?sort=price_desc&category_id=1'))[0].name,'Face wash');
-await api('PUT','/admin/products/1',{price:290});
-assert.equal((await api('GET','/products/1')).price,290);
+assert.equal(uploaded.status, 200, 'Admin image upload failed');
+const [image] = (await api('GET', '/admin/products/' + draft.id + '/images')).images;
+assert.equal(Number(image.is_primary), 1);
+assert.equal((await fetch(origin + image.image_url)).headers.get('content-type'), 'image/jpeg');
+await api('GET', '/products/' + draft.id + '/images', undefined, 404);
+assert.equal((await api('GET', '/products?sort=price_desc&category_id=1'))[0].name, 'Face wash');
+await api('PUT', '/admin/products/1', { price: 290 });
+assert.equal((await api('GET', '/products/1')).price, 290);
 
-const readMail=()=>readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line));
+const readMail = () =>
+  readFileSync(process.env.MAIL_CAPTURE, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
 async function waitUntil(fn) {
-  for(let i=0;i<100;i++) {
-    if(fn()) return;
-    await new Promise(r=>setTimeout(r,150));
+  for (let i = 0; i < 100; i++) {
+    if (fn()) return;
+    await new Promise((r) => setTimeout(r, 150));
   }
   throw new Error('Expected local SMTP delivery did not arrive');
 }
-await waitUntil(()=>sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL')==='14');
-for(const to of [account.email,'orders@example.test']) {
-  const received=readMail().filter(m=>m.to===to && m.body.includes(order.order_number));
-  assert.equal(received.filter(m=>m.body.includes('is confirmed.')).length,1);
-  assert.ok(received.some(m=>m.body.includes('Cash payment received')));
+await waitUntil(
+  () => sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=1 AND last_error IS NOT NULL') === '1',
+);
+// Fast-forward the failed job in the disposable database.
+sql('UPDATE store_outbox SET available_at=NOW() WHERE last_error IS NOT NULL');
+await waitUntil(() => sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL') === '14');
+assert.equal(sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=2 AND last_error IS NULL'), '1');
+assert.equal(sql('SELECT COUNT(*) FROM orders'), '2');
+for (const to of [account.email, 'orders@example.test']) {
+  const received = readMail().filter((m) => m.to === to && m.body.includes(order.order_number));
+  assert.ok(received[0].body.includes('is confirmed.'));
+  assert.equal(received.filter((m) => m.body.includes('is confirmed.')).length, 1);
+  assert.ok(received.some((m) => m.body.includes('Cash payment received')));
 }
-console.log('SMTP confirmation, owner copies, status changes and COD receipt passed');
-await api('POST','/auth/forgot-password',{email:account.email},202);
-const reset=()=>readMail().find(m=>m.to===account.email && m.body.includes('#reset='));
+console.log(
+  'Temporary SMTP failure, retry, confirmation, owner copies, status changes and COD receipt passed',
+);
+await api('POST', '/auth/forgot-password', { email: account.email }, 202);
+const reset = () => readMail().find((m) => m.to === account.email && m.body.includes('#reset='));
 await waitUntil(reset);
-const resetInput={token:reset().body.match(/#reset=([a-f0-9]{64})/)[1],password:'Test!1'+randomUUID()};
-await api('POST','/auth/reset-password',resetInput);
-await api('POST','/auth/reset-password',resetInput,400);
-await api('GET','/auth/profile',undefined,401);
-await api('POST','/auth/login',{email:account.email,password:resetInput.password});
-await api('POST','/auth/forgot-password',{email:account.email},202);
-await waitUntil(()=>readMail().filter(m=>m.body.includes('#reset=')).length===2);
-const restore=readMail().filter(m=>m.body.includes('#reset=')).at(-1);
-await api('POST','/auth/reset-password',{token:restore.body.match(/#reset=([a-f0-9]{64})/)[1],password:account.password});
+const resetInput = {
+  token: reset().body.match(/#reset=([a-f0-9]{64})/)[1],
+  password: 'Test!1' + randomUUID(),
+};
+await api('POST', '/auth/reset-password', resetInput);
+await api('POST', '/auth/reset-password', resetInput, 400);
+await api('GET', '/auth/profile', undefined, 401);
+await api('POST', '/auth/login', { email: account.email, password: resetInput.password });
+await api('POST', '/auth/forgot-password', { email: account.email }, 202);
+await waitUntil(() => readMail().filter((m) => m.body.includes('#reset=')).length === 2);
+const restore = readMail()
+  .filter((m) => m.body.includes('#reset='))
+  .at(-1);
+await api('POST', '/auth/reset-password', {
+  token: restore.body.match(/#reset=([a-f0-9]{64})/)[1],
+  password: account.password,
+});

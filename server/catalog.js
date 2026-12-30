@@ -1,137 +1,226 @@
-import {Router} from 'express';
-import {existsSync} from 'node:fs';
-import {mkdir} from 'node:fs/promises';
-import {randomUUID} from 'node:crypto';
+import { Router } from 'express';
+import { existsSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import multer from 'multer';
 import sharp from 'sharp';
-import {auth,admin} from './auth.js';
-import {page,ok,check,field,number} from './http.js';
-import {one,query,root,transaction} from './db.js';
+import { auth, admin } from './auth.js';
+import { page, ok, check, field, number } from './http.js';
+import { one, query, root, transaction } from './db.js';
 
-const routes=Router();
-const projection=`SELECT p.id,p.name,p.price,p.brand,p.sku,p.description,p.short_description,p.category_id,
+const routes = Router();
+const projection = `SELECT p.id,p.name,p.price,p.brand,p.sku,p.description,p.short_description,p.category_id,
  p.is_active,p.is_featured,p.stock_quantity,p.created_at,p.updated_at,c.name category_name,
  (SELECT image_url FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,sort_order,id LIMIT 1) photo
  FROM products p LEFT JOIN categories c ON c.id=p.category_id`;
-function productView({photo,...p}) {
-  let url=photo;
-  if(photo?.startsWith('/assets/Products/')) {
-    const thumb=photo.replace('/Products/','/thumbnails/').replace(/\.png$/,'.webp');
-    if(existsSync(root+'public'+thumb)) url=thumb;
+function productView({ photo, ...p }) {
+  let url = photo;
+  if (photo?.startsWith('/assets/Products/')) {
+    const thumb = photo.replace('/Products/', '/thumbnails/').replace(/\.png$/, '.webp');
+    if (existsSync(root + 'public' + thumb)) url = thumb;
   }
-  return {...p,is_active:Boolean(p.is_active),in_stock:p.stock_quantity>0,primary_image:url?{url,alt_text:p.name}:null};
-}
-const sorts={name:'p.name',price:'p.price',created:'p.created_at',brand:'p.brand',stock:'p.stock_quantity'};
-function list(adminView=false) {
-  return async(req,res)=>{
-    const q=req.query, pager=page(q), filters=['1=1'], args=[];
-    if(!adminView || q.status==='active') filters.push('p.is_active=1');
-    else if(q.status==='inactive') filters.push('p.is_active=0');
-    const search=q.search || q.q;
-    if(search) {
-      filters.push('(p.name LIKE ? OR p.description LIKE ? OR p.brand LIKE ? OR p.sku LIKE ? OR c.name LIKE ?)');
-      args.push(...Array(5).fill('%'+field(search,255)+'%'));
-    }
-    if(q.category_id || req.params.id) {
-      filters.push('p.category_id=?'); args.push(number(req.params.id || q.category_id));
-    }
-    if(q.brand) {
-      const brands=field(q.brand,1000).split(',');
-      filters.push('p.brand IN ('+brands.map(()=>'?').join(',')+')');
-      args.push(...brands);
-    }
-    for(const [name,sign] of [['min_price','>='],['max_price','<=']]) {
-      if(q[name]) {
-        check(Number.isFinite(+q[name]),'Invalid price',422);
-        filters.push('p.price '+sign+' ?'); args.push(+q[name]);
-      }
-    }
-    const featured=req.path==='/products/featured';
-    if(featured || q.in_stock && !q.out_of_stock) filters.push('p.stock_quantity>0');
-    if(q.out_of_stock && !q.in_stock) filters.push('p.stock_quantity=0');
-    if(q.low_stock) filters.push('p.stock_quantity BETWEEN 1 AND 10');
-    const where=' WHERE '+filters.join(' AND ');
-    const [column,direction]=String(q.sort||'featured').split('_');
-    let sort='p.is_featured DESC,p.created_at DESC';
-    if(Object.hasOwn(sorts,column)) sort=sorts[column]+(direction==='asc'?' ASC':' DESC');
-    if(q.sort==='popularity') sort=`(SELECT SUM(i.quantity) FROM order_items i JOIN orders o ON i.order_id=o.id
-      WHERE i.product_id=p.id AND o.status IN ('confirmed','processing','shipped','delivered')) DESC`;
-    const {total}=await one('SELECT COUNT(*) total FROM products p LEFT JOIN categories c ON c.id=p.category_id'+where,args);
-    const products=await query(projection+where+' ORDER BY '+sort+',p.id DESC'+pager.limit,args);
-    ok(res,products.map(productView),200,pager.meta(total));
+  return {
+    ...p,
+    is_active: Boolean(p.is_active),
+    in_stock: p.stock_quantity > 0,
+    primary_image: url ? { url, alt_text: p.name } : null,
   };
 }
-routes.get(['/products','/products/search','/products/featured','/categories/:id/products'],list());
-routes.get('/admin/products',auth,admin,list(true));
-routes.get('/categories',async(req,res)=>ok(res,await query(`SELECT c.*,
+const sorts = {
+  name: 'p.name',
+  price: 'p.price',
+  created: 'p.created_at',
+  brand: 'p.brand',
+  stock: 'p.stock_quantity',
+};
+function list(adminView = false) {
+  return async (req, res) => {
+    const q = req.query,
+      pager = page(q),
+      filters = ['1=1'],
+      args = [];
+    if (!adminView || q.status === 'active') filters.push('p.is_active=1');
+    else if (q.status === 'inactive') filters.push('p.is_active=0');
+    const search = q.search || q.q;
+    if (search) {
+      filters.push(
+        '(p.name LIKE ? OR p.description LIKE ? OR p.brand LIKE ? OR p.sku LIKE ? OR c.name LIKE ?)',
+      );
+      args.push(...Array(5).fill('%' + field(search, 255) + '%'));
+    }
+    if (q.category_id || req.params.id) {
+      filters.push('p.category_id=?');
+      args.push(number(req.params.id || q.category_id));
+    }
+    if (q.brand) {
+      const brands = field(q.brand, 1000).split(',');
+      filters.push('p.brand IN (' + brands.map(() => '?').join(',') + ')');
+      args.push(...brands);
+    }
+    for (const [name, sign] of [
+      ['min_price', '>='],
+      ['max_price', '<='],
+    ]) {
+      if (q[name]) {
+        check(Number.isFinite(+q[name]), 'Invalid price', 422);
+        filters.push('p.price ' + sign + ' ?');
+        args.push(+q[name]);
+      }
+    }
+    const featured = req.path === '/products/featured';
+    if (featured || (q.in_stock && !q.out_of_stock)) filters.push('p.stock_quantity>0');
+    if (q.out_of_stock && !q.in_stock) filters.push('p.stock_quantity=0');
+    if (q.low_stock) filters.push('p.stock_quantity BETWEEN 1 AND 10');
+    const where = ' WHERE ' + filters.join(' AND ');
+    const [column, direction] = String(q.sort || 'featured').split('_');
+    let sort = 'p.is_featured DESC,p.created_at DESC';
+    if (Object.hasOwn(sorts, column)) sort = sorts[column] + (direction === 'asc' ? ' ASC' : ' DESC');
+    if (q.sort === 'popularity')
+      sort = `(SELECT SUM(i.quantity) FROM order_items i JOIN orders o ON i.order_id=o.id
+      WHERE i.product_id=p.id AND o.status IN ('confirmed','processing','shipped','delivered')) DESC`;
+    const { total } = await one(
+      'SELECT COUNT(*) total FROM products p LEFT JOIN categories c ON c.id=p.category_id' + where,
+      args,
+    );
+    const products = await query(projection + where + ' ORDER BY ' + sort + ',p.id DESC' + pager.limit, args);
+    ok(res, products.map(productView), 200, pager.meta(total));
+  };
+}
+routes.get(['/products', '/products/search', '/products/featured', '/categories/:id/products'], list());
+routes.get('/admin/products', auth, admin, list(true));
+routes.get('/categories', async (req, res) =>
+  ok(
+    res,
+    await query(`SELECT c.*,
   (SELECT COUNT(*) FROM products p WHERE p.category_id=c.id AND p.is_active=1) product_count
-  FROM categories c WHERE c.is_active=1 ORDER BY sort_order,id`)));
-routes.get('/categories/:id',async(req,res)=>{
-  const category=await one('SELECT * FROM categories WHERE id=? AND is_active=1',[number(req.params.id)]);
-  check(category,'Category not found',404); ok(res,category);
+  FROM categories c WHERE c.is_active=1 ORDER BY sort_order,id`),
+  ),
+);
+routes.get('/categories/:id', async (req, res) => {
+  const category = await one('SELECT * FROM categories WHERE id=? AND is_active=1', [number(req.params.id)]);
+  check(category, 'Category not found', 404);
+  ok(res, category);
 });
-routes.post('/admin/categories',auth,admin,async(req,res)=>{
-  const {insertId}=await query('INSERT INTO categories(name,description) VALUES (?,?)',[field(req.body.name),field(req.body.description,2000,true)]);
-  ok(res,await one('SELECT * FROM categories WHERE id=?',[insertId]),201);
+routes.post('/admin/categories', auth, admin, async (req, res) => {
+  const { insertId } = await query('INSERT INTO categories(name,description) VALUES (?,?)', [
+    field(req.body.name),
+    field(req.body.description, 2000, true),
+  ]);
+  ok(res, await one('SELECT * FROM categories WHERE id=?', [insertId]), 201);
 });
-routes.put('/admin/categories/:id',auth,admin,async(req,res)=>{
-  const id=number(req.params.id);
-  await query('UPDATE categories SET name=?,description=? WHERE id=?',[field(req.body.name),field(req.body.description,2000,true),id]);
-  ok(res,await one('SELECT * FROM categories WHERE id=?',[id]));
+routes.put('/admin/categories/:id', auth, admin, async (req, res) => {
+  const id = number(req.params.id);
+  await query('UPDATE categories SET name=?,description=? WHERE id=?', [
+    field(req.body.name),
+    field(req.body.description, 2000, true),
+    id,
+  ]);
+  ok(res, await one('SELECT * FROM categories WHERE id=?', [id]));
 });
-routes.delete('/admin/categories/:id',auth,admin,async(req,res)=>{
-  await query('UPDATE categories SET is_active=0 WHERE id=?',[number(req.params.id)]); ok(res);
-});
-async function detail(id,includeDraft=false) {
-  const row=await one(projection+' WHERE p.id=?'+(includeDraft?'':' AND p.is_active=1'),[number(id)]);
-  check(row,'Product not found',404);
-  const images=await query('SELECT * FROM product_images WHERE product_id=? ORDER BY is_primary DESC,sort_order,id',[id]);
-  return {...productView(row),images};
-}
-routes.get('/products/:id',async(req,res)=>ok(res,await detail(req.params.id)));
-routes.get('/products/:id/images',async(req,res)=>ok(res,{images:(await detail(req.params.id)).images}));
-routes.get('/admin/products/:id/images',auth,admin,async(req,res)=>ok(res,{images:(await detail(req.params.id,true)).images}));
-
-async function save(req,res) {
-  const id=req.params.id && number(req.params.id);
-  const data={...(id?await detail(id,true):{}),...req.body};
-  check(Number.isFinite(+data.price) && +data.price>0 && +data.price<1000000,'Invalid product price',422);
-  const values=[field(data.name,255),field(data.description,16000,true),+data.price,number(data.stock_quantity??0,0),
-    data.category_id ? number(data.category_id) : null,field(data.brand,100,true),field(data.sku,100,true),
-    Number(Boolean(data.is_active??true)),Number(Boolean(data.is_featured))];
-  const set='name=?,description=?,price=?,stock_quantity=?,category_id=?,brand=?,sku=?,is_active=?,is_featured=?';
-  const saved=id ? await query('UPDATE products SET '+set+' WHERE id=?',[...values,id]) : await query('INSERT INTO products SET '+set,values);
-  ok(res,await detail(id || saved.insertId,true),id?200:201);
-}
-routes.post('/admin/products',auth,admin,save);
-routes.put('/admin/products/:id',auth,admin,save);
-routes.delete('/admin/products/:id',auth,admin,async(req,res)=>{
-  await query('UPDATE products SET is_active=0 WHERE id=?',[number(req.params.id)]);
+routes.delete('/admin/categories/:id', auth, admin, async (req, res) => {
+  await query('UPDATE categories SET is_active=0 WHERE id=?', [number(req.params.id)]);
   ok(res);
 });
-const upload=multer({limits:{fileSize:5*1024*1024,files:6},storage:multer.memoryStorage()});
-routes.post('/admin/products/:id/images',auth,admin,upload.fields([{name:'images[]'},{name:'images'}]),async(req,res)=>{
-  const id=number(req.params.id), files=Object.values(req.files||{}).flat();
-  check(files.length,'Images required');
-  await detail(id,true);
-  const dir='/uploads/products/'+id+'/';
-  await mkdir(root+'public'+dir,{recursive:true});
-  const urls=[];
-  for(const file of files) {
-    const image=sharp(file.buffer,{limitInputPixels:25000000});
-    const meta=await image.metadata().catch(()=>null);
-    check(meta && ['jpeg','png','webp','gif'].includes(meta.format),'Unsupported image',422);
-    const url=dir+randomUUID()+'.jpg';
-    await image.rotate().resize(1200,1200,{fit:'inside',withoutEnlargement:true}).flatten({background:'#fff'}).jpeg({quality:86}).toFile(root+'public'+url);
-    urls.push(url);
-  }
-  await transaction(async db=>{
-    await one('SELECT id FROM products WHERE id=? FOR UPDATE',[id],db);
-    const current=await one('SELECT id FROM product_images WHERE product_id=? AND is_primary=1',[id],db);
-    const primary=req.body.primary_index!=null ? number(req.body.primary_index,0,urls.length-1) : current?-1:0;
-    if(primary!==-1) await query('UPDATE product_images SET is_primary=0 WHERE product_id=?',[id],db);
-    for(const [i,url] of urls.entries()) await query('INSERT INTO product_images(product_id,image_url,is_primary) VALUES(?,?,?)',[id,url,Number(primary===i)],db);
-  });
-  ok(res,{uploaded_images:urls.map(url=>({url}))});
+async function detail(id, includeDraft = false) {
+  const row = await one(projection + ' WHERE p.id=?' + (includeDraft ? '' : ' AND p.is_active=1'), [
+    number(id),
+  ]);
+  check(row, 'Product not found', 404);
+  const images = await query(
+    'SELECT * FROM product_images WHERE product_id=? ORDER BY is_primary DESC,sort_order,id',
+    [id],
+  );
+  return { ...productView(row), images };
+}
+routes.get('/products/:id', async (req, res) => ok(res, await detail(req.params.id)));
+routes.get('/products/:id/images', async (req, res) =>
+  ok(res, { images: (await detail(req.params.id)).images }),
+);
+routes.get('/admin/products/:id/images', auth, admin, async (req, res) =>
+  ok(res, { images: (await detail(req.params.id, true)).images }),
+);
+
+async function save(req, res) {
+  const id = req.params.id && number(req.params.id);
+  const data = { ...(id ? await detail(id, true) : {}), ...req.body };
+  check(
+    Number.isFinite(+data.price) && +data.price > 0 && +data.price < 1000000,
+    'Invalid product price',
+    422,
+  );
+  const values = [
+    field(data.name, 255),
+    field(data.description, 16000, true),
+    +data.price,
+    number(data.stock_quantity ?? 0, 0),
+    data.category_id ? number(data.category_id) : null,
+    field(data.brand, 100, true),
+    field(data.sku, 100, true),
+    Number(Boolean(data.is_active ?? true)),
+    Number(Boolean(data.is_featured)),
+  ];
+  const set =
+    'name=?,description=?,price=?,stock_quantity=?,category_id=?,brand=?,sku=?,is_active=?,is_featured=?';
+  const saved = id
+    ? await query('UPDATE products SET ' + set + ' WHERE id=?', [...values, id])
+    : await query('INSERT INTO products SET ' + set, values);
+  ok(res, await detail(id || saved.insertId, true), id ? 200 : 201);
+}
+routes.post('/admin/products', auth, admin, save);
+routes.put('/admin/products/:id', auth, admin, save);
+routes.delete('/admin/products/:id', auth, admin, async (req, res) => {
+  await query('UPDATE products SET is_active=0 WHERE id=?', [number(req.params.id)]);
+  ok(res);
 });
+const upload = multer({ limits: { fileSize: 5 * 1024 * 1024, files: 6 }, storage: multer.memoryStorage() });
+routes.post(
+  '/admin/products/:id/images',
+  auth,
+  admin,
+  upload.fields([{ name: 'images[]' }, { name: 'images' }]),
+  async (req, res) => {
+    const id = number(req.params.id),
+      files = Object.values(req.files || {}).flat();
+    check(files.length, 'Images required');
+    await detail(id, true);
+    const dir = '/uploads/products/' + id + '/';
+    await mkdir(root + 'public' + dir, { recursive: true });
+    const urls = [];
+    for (const file of files) {
+      const image = sharp(file.buffer, { limitInputPixels: 25000000 });
+      const meta = await image.metadata().catch(() => null);
+      check(meta && ['jpeg', 'png', 'webp', 'gif'].includes(meta.format), 'Unsupported image', 422);
+      const url = dir + randomUUID() + '.jpg';
+      await image
+        .rotate()
+        .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
+        .flatten({ background: '#fff' })
+        .jpeg({ quality: 86 })
+        .toFile(root + 'public' + url);
+      urls.push(url);
+    }
+    await transaction(async (db) => {
+      await one('SELECT id FROM products WHERE id=? FOR UPDATE', [id], db);
+      const current = await one(
+        'SELECT id FROM product_images WHERE product_id=? AND is_primary=1',
+        [id],
+        db,
+      );
+      const primary =
+        req.body.primary_index != null
+          ? number(req.body.primary_index, 0, urls.length - 1)
+          : current
+            ? -1
+            : 0;
+      if (primary !== -1) await query('UPDATE product_images SET is_primary=0 WHERE product_id=?', [id], db);
+      for (const [i, url] of urls.entries())
+        await query(
+          'INSERT INTO product_images(product_id,image_url,is_primary) VALUES(?,?,?)',
+          [id, url, Number(primary === i)],
+          db,
+        );
+    });
+    ok(res, { uploaded_images: urls.map((url) => ({ url })) });
+  },
+);
 export default routes;
