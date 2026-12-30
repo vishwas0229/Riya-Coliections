@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Checkout - Riya Collections</title>
-    <meta name="description" content="Complete your purchase securely with multiple payment options. Fast checkout process for your cosmetic products.">
+    <meta name="description" content="Complete your purchase securely with cash on delivery. Fast checkout process for your cosmetic products.">
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
@@ -23,8 +23,6 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
     
-    <!-- Razorpay SDK -->
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </head>
 <body>
     <!-- Navigation Header -->
@@ -335,35 +333,11 @@
                                         <i class="ri-secure-payment-line"></i>
                                         Payment Method
                                     </h2>
-                                    <p class="step-description">Choose your preferred payment method</p>
+                                    <p class="step-description">Pay the full order total when it arrives.</p>
                                 </div>
 
                                 <div class="step-content">
                                     <div class="payment-methods">
-                                        <!-- Razorpay Payment -->
-                                        <div class="payment-method" data-method="razorpay">
-                                            <label class="payment-method-label">
-                                                <input type="radio" name="paymentMethod" value="razorpay" class="payment-radio">
-                                                <div class="payment-method-content">
-                                                    <div class="payment-method-header">
-                                                        <div class="payment-method-icon">
-                                                            <i class="ri-bank-card-line"></i>
-                                                        </div>
-                                                        <div class="payment-method-info">
-                                                            <h3 class="payment-method-title">Online Payment</h3>
-                                                            <p class="payment-method-description">Pay securely using UPI, Cards, Net Banking, or Wallets</p>
-                                                        </div>
-                                                    </div>
-                                                    <div class="payment-method-badges">
-                                                        <span class="payment-badge">UPI</span>
-                                                        <span class="payment-badge">Cards</span>
-                                                        <span class="payment-badge">Net Banking</span>
-                                                        <span class="payment-badge">Wallets</span>
-                                                    </div>
-                                                </div>
-                                            </label>
-                                        </div>
-
                                         <!-- Cash on Delivery -->
                                         <div class="payment-method" data-method="cod">
                                             <label class="payment-method-label">
@@ -387,23 +361,6 @@
                                         </div>
                                     </div>
 
-                                    <!-- Security Information -->
-                                    <div class="security-info">
-                                        <div class="security-badges">
-                                            <div class="security-badge">
-                                                <i class="ri-shield-check-line"></i>
-                                                <span>SSL Secured</span>
-                                            </div>
-                                            <div class="security-badge">
-                                                <i class="ri-lock-line"></i>
-                                                <span>256-bit Encryption</span>
-                                            </div>
-                                            <div class="security-badge">
-                                                <i class="ri-verified-badge-line"></i>
-                                                <span>PCI Compliant</span>
-                                            </div>
-                                        </div>
-                                    </div>
                                 </div>
 
                                 <div class="step-actions">

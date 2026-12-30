@@ -4,55 +4,100 @@ const { randomUUID } = require('node:crypto');
 const origin = 'http://127.0.0.1:8010';
 
 async function shop(browser) {
-  const page = await browser.newPage({baseURL:origin});
+  const page = await browser.newPage({ baseURL: origin });
   page.setDefaultTimeout(4500);
   const errors = [];
-  page.on('pageerror', e => {console.log(e.stack.slice(0,380)); errors.push(e.message)});
-  page.on('console', m => {if(m.type()==='error' && !m.text().includes('Failed to load resource')) console.log(m.text().slice(0,200))});
-  page.on('response', r => { if(r.url().includes('/api/')) {
-    const path = new URL(r.url()).pathname;
-    console.log(r.request().method(),path,r.status());
-    if (r.status() >= 400) errors.push(path + ' returned ' + r.status());
-  } });
-  await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
-  const buyer = {firstName:'Demo',lastName:'Customer', phone:'9876543210'};
-  const credentials = {email:'shopper@example.com',password:'Test!1'+randomUUID()};
+  page.on('pageerror', (e) => {
+    console.log(e.stack.slice(0, 380));
+    errors.push(e.message);
+  });
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().includes('Failed to load resource'))
+      console.log(m.text().slice(0, 200));
+  });
+  page.on('response', (r) => {
+    if (r.url().includes('/api/')) {
+      const path = new URL(r.url()).pathname;
+      console.log(r.request().method(), path, r.status());
+      if (r.status() >= 400) errors.push(path + ' returned ' + r.status());
+    }
+  });
+  await page.route('**/*', (route) =>
+    route
+      .request()
+      .url()
+      .startsWith(origin + '/')
+      ? route.continue()
+      : route.abort(),
+  );
+  const buyer = { firstName: 'Demo', lastName: 'Customer', phone: '9876543210' };
+  const credentials = { email: 'shopper@example.com', password: 'Test!1' + randomUUID() };
   async function fill(fields) {
-    for(const [name,value] of Object.entries(fields)) await page.fill('[name="'+name+'"]',value);
+    for (const [name, value] of Object.entries(fields)) await page.fill('[name="' + name + '"]', value);
   }
   await page.goto('/');
   await page.waitForSelector('.product__card');
   await page.goto('/pages/register.html');
-  await fill({...buyer,...credentials,confirmPassword:credentials.password});
-  await page.locator('#terms-agreement').evaluate(el=>el.click());
+  await fill({ ...buyer, ...credentials, confirmPassword: credentials.password });
+  await page.locator('#terms-agreement').evaluate((el) => el.click());
   await page.click('#register-btn');
-  await page.waitForFunction(()=>!!localStorage.riya_auth_token);
-  await page.evaluate(()=>localStorage.clear());
+  await page.waitForFunction(() => !!localStorage.riya_auth_token);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/pages/forgot-password.html');
+  await page.fill('#email', credentials.email);
+  await page.click('#reset-btn');
+  await page.waitForSelector('#reset-success');
+  const { readFileSync } = require('node:fs');
+  let reset;
+  for (let i = 0; i < 50 && !reset; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    reset = readFileSync(process.env.MAIL_CAPTURE, 'utf8')
+      .trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
+      .find((mail) => mail.to === credentials.email && mail.body.includes('#reset='));
+  }
+  assert.ok(reset, 'No reset link for shopper');
+  const link = new URL(reset.body.trim().split('\n').at(-1));
+  assert.equal(link.origin, origin);
   await page.goto('/pages/login.html');
+  await page.goto(link.href);
+  credentials.password = 'New!1' + randomUUID();
+  await page.fill('#new-password', credentials.password);
+  await page.click('#forgot-password-form button[type="submit"]');
+  await page.waitForURL('**/login.html');
+  console.log('Browser SMTP password reset passed');
   await fill(credentials);
   await page.click('#login-btn');
-  await page.waitForFunction(()=>!!localStorage.riya_auth_token);
+  await page.waitForFunction(() => !!localStorage.riya_auth_token);
   await page.goto('/pages/products.html');
   await page.waitForSelector('.product-card');
-  await page.fill('#page-search-input','Serum');
-  await page.waitForFunction(() => document.querySelectorAll('.product-card').length === 1 && document.querySelector('.product-card').textContent.includes('Serum'));
+  await page.fill('#page-search-input', 'Serum');
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('.product-card').length === 1 &&
+      document.querySelector('.product-card').textContent.includes('Serum'),
+  );
   await page.goto('/pages/product.html?id=1');
   await page.click('#wishlist-btn');
   await page.goto('/pages/wishlist.html');
   await page.waitForSelector('#saved-products a');
   await page.click('#saved-products a');
   await page.waitForURL('**/product.html?id=1');
-  const [added] = await Promise.all([page.waitForResponse(r=>r.url().endsWith('/cart/add')), page.click('#add-to-cart-btn')]);
-  assert.equal(added.status(),200);
+  const [added] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/cart/add')),
+    page.click('#add-to-cart-btn'),
+  ]);
+  assert.equal(added.status(), 200);
   await page.goto('/pages/cart.html');
   await page.waitForSelector('#cart-items-list .quantity-input');
   await page.reload();
   await page.click('#checkout-btn');
   await page.waitForURL('**/checkout.html');
-  await fill({...buyer,addressLine1:'Test Road',city:'Delhi',postalCode:'110001'});
-  await page.selectOption('#state','Delhi');
-  await page.locator('#save-address').evaluate(el=>el.click());
+  await fill({ ...buyer, addressLine1: 'Test Road', city: 'Delhi', postalCode: '110001' });
+  await page.selectOption('#state', 'Delhi');
+  await page.locator('#save-address').evaluate((el) => el.click());
   await page.click('#continue-to-payment');
+  assert.equal(await page.locator('input[name="paymentMethod"]').count(), 1);
+  assert.equal(await page.locator('input[name="paymentMethod"]:checked').inputValue(), 'cod');
   await page.click('#continue-to-review');
   await page.click('#place-order-btn');
   await page.waitForSelector('#order-confirmation-details .info-value');
@@ -61,35 +106,47 @@ async function shop(browser) {
   await page.locator('.order-actions button').first().click();
   await page.waitForSelector('#order-detail-modal.active .order-totals');
   await page.goto('/pages/product.html?id=1');
-  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/cart/add')), page.click('#add-to-cart-btn')]);
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/cart/add')),
+    page.click('#add-to-cart-btn'),
+  ]);
   await page.goto('/pages/checkout.html');
   await page.click('.address-card .select-address-btn');
   await page.click('#continue-to-payment');
+  assert.equal(await page.locator('input[name="paymentMethod"]').count(), 1);
+  assert.equal(await page.locator('input[name="paymentMethod"]:checked').inputValue(), 'cod');
   await page.click('#continue-to-review');
   await page.waitForSelector('#place-order-btn');
   await page.goto('/pages/admin-login.html');
-  await fill({email:'buyer@example.com',password:process.env.STORE_TEST_PASSWORD});
+  await fill({ email: 'buyer@example.com', password: process.env.STORE_TEST_PASSWORD });
   await page.click('#loginBtn');
   await page.waitForURL('**/admin-dashboard.html');
   await page.waitForSelector('#recentOrdersBody tr td:nth-child(2)');
   await page.click('.admin-nav-link[data-section="products"]');
   await page.locator('#productsTableBody .action-btn--edit').first().click();
-  await page.fill('#productPrice','349');
+  await page.fill('#productPrice', '349');
   const [edit] = await Promise.all([
-    page.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/admin/products/')),
-    page.click('#saveProductBtn')
+    page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/admin/products/')),
+    page.click('#saveProductBtn'),
   ]);
-  assert.equal(edit.status(),200);
-  await page.waitForSelector('#productModalOverlay.show', {state:'hidden'});
+  assert.equal(edit.status(), 200);
+  await page.waitForSelector('#productModalOverlay.show', { state: 'hidden' });
   await page.click('.admin-nav-link[data-section="orders"]');
   await page.waitForSelector('#ordersTableBody .order-number');
   await page.locator('#ordersTableBody .order-number').first().click();
   await page.waitForSelector('.order-detail-number');
-  await page.waitForSelector('#productsTableBody tr td:nth-child(2)', {state:'attached'});
-  assert.deepEqual(errors,[]);
+  await page.waitForSelector('#productsTableBody tr td:nth-child(2)', { state: 'attached' });
+  assert.deepEqual(errors, []);
   console.log('Browser shopping flow passed');
 }
-(async()=>{
-  const browser=await chromium.launch({channel:'chrome'});
-  try {await shop(browser)} finally {await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome' });
+  try {
+    await shop(browser);
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

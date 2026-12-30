@@ -83,7 +83,7 @@ class CheckoutPage {
       this.bindEvents();
       const methods = (await api.get('/payments/methods')).data;
       for (const radio of this.elements.paymentRadios) {
-        radio.disabled = !methods[radio.value]?.enabled || (radio.value === 'razorpay' && typeof window.Razorpay !== 'function');
+        radio.disabled = !methods[radio.value]?.enabled;
         if (radio.disabled) radio.closest('label')?.setAttribute('hidden', '');
       }
       const selected = [...this.elements.paymentRadios].find(r => !r.disabled && r.checked)
@@ -696,11 +696,6 @@ class CheckoutPage {
     if (!container) return;
     
     const paymentMethods = {
-      razorpay: {
-        icon: 'ri-bank-card-line',
-        title: 'Online Payment',
-        description: 'Pay securely using UPI, Cards, Net Banking, or Wallets'
-      },
       cod: {
         icon: 'ri-money-dollar-circle-line',
         title: 'Cash on Delivery',
@@ -861,7 +856,7 @@ class CheckoutPage {
           quantity: item.quantity
         })),
         shipping_address_id: this.shippingAddress.id,
-        payment_method: this.paymentMethod,
+        payment_method: 'cod',
         coupon_code: this.cartData.couponCode || null,
         notes: null
       };
@@ -903,98 +898,14 @@ class CheckoutPage {
       
       const order = orderResponse.data;
       
-      if (this.paymentMethod === 'razorpay') {
-        await this.processRazorpayPayment(order);
-      } else {
-        this.orderData = order;
-        this.showOrderSuccess();
-      }
-      
+      this.orderData = order;
+      this.showOrderSuccess();
     } catch (error) {
       console.error('Error placing order:', error);
       this.showError(error.message || 'Failed to place order. Please try again.');
     } finally {
       this.isProcessing = false;
       this.setButtonLoading(this.elements.placeOrderBtn, false);
-    }
-  }
-  
-  /**
-   * Process Razorpay payment
-   */
-  async processRazorpayPayment(order) {
-    try {
-      // Create Razorpay order
-      const response = await ApiService.payments.createRazorpay({
-        order_id: order.id,
-        amount: order.total_amount,
-        currency: 'INR'
-      });
-      
-      if (!response.data?.payment_order) {
-        throw new Error(response.error || 'Failed to create payment order');
-      }
-      
-      const { payment_order, razorpay_key } = response.data;
-      
-      // Initialize Razorpay checkout
-      const options = {
-        key: razorpay_key,
-        amount: payment_order.amount,
-        currency: payment_order.currency,
-        name: 'Riya Collections',
-        description: 'Order Payment',
-        order_id: payment_order.id,
-        handler: async (response) => {
-          await this.verifyRazorpayPayment(response, order);
-        },
-        prefill: {
-          name: `${this.shippingAddress.firstName} ${this.shippingAddress.lastName}`,
-          contact: this.shippingAddress.phone
-        },
-        theme: {
-          color: '#E91E63'
-        },
-        modal: {
-          ondismiss: () => {
-            this.showError('Payment window closed. Retry here or cancel the pending order in order history.');
-          }
-        }
-      };
-      
-      const rzp = new Razorpay(options);
-      rzp.open();
-      
-    } catch (error) {
-      console.error('Error processing Razorpay payment:', error);
-      throw error;
-    }
-  }
-  
-  /**
-   * Verify Razorpay payment
-   */
-  async verifyRazorpayPayment(paymentResponse, order) {
-    try {
-      const verificationData = {
-        razorpay_order_id: paymentResponse.razorpay_order_id,
-        razorpay_payment_id: paymentResponse.razorpay_payment_id,
-        razorpay_signature: paymentResponse.razorpay_signature,
-        order_id: order.id
-      };
-      
-      const response = await ApiService.payments.verifyRazorpay(verificationData);
-      
-      if (response.data?.order?.payment_status === 'paid') {
-        this.orderData = response.data.order;
-        this.showOrderSuccess();
-      } else {
-        throw new Error(response.message || 'Payment verification failed');
-      }
-      
-    } catch (error) {
-      console.error('Error verifying payment:', error);
-      this.showError('Payment verification failed. Please contact support.');
     }
   }
   
@@ -1023,7 +934,7 @@ class CheckoutPage {
     const container = this.elements.orderConfirmationDetails;
     if (!container || !this.orderData) return;
     
-    const paymentMethodText = this.orderData.payment_method === 'cod' ? 'Cash on Delivery' : 'Online Payment';
+    const paymentMethodText = 'Cash on Delivery';
     const estimatedDelivery = new Date();
     estimatedDelivery.setDate(estimatedDelivery.getDate() + 5); // 5 days from now
     

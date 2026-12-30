@@ -574,8 +574,7 @@ class HomePage {
     }
 
     try {
-      // Simulate newsletter subscription (replace with actual API call)
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await api.post('/newsletter', {email});
       
       this.showNotification(SUCCESS_MESSAGES.NEWSLETTER_SUBSCRIBED, 'success');
       form.reset();
