@@ -349,7 +349,7 @@ class Product extends DatabaseModel {
             
             // Soft delete by setting is_active to false
             $updated = $this->updateById($productId, [
-                'is_active' => false,
+                'is_active' => 0,
                 'sku' => $product['sku'] . '_deleted_' . time() // Prevent SKU conflicts
             ]);
             
@@ -638,11 +638,15 @@ class Product extends DatabaseModel {
     public function addProductImages($productId, $images) {
         try {
             foreach ($images as $index => $image) {
+                $primary = (int)($image['is_primary'] ?? ($index === 0));
+                if ($primary) {
+                    $this->db->executeQuery('UPDATE product_images SET is_primary=0 WHERE product_id=?', [$productId]);
+                }
                 $imageData = [
                     'product_id' => $productId,
                     'image_url' => $image['url'],
                     'alt_text' => $image['alt_text'] ?? null,
-                    'is_primary' => $image['is_primary'] ?? ($index === 0),
+                    'is_primary' => $primary,
                     'sort_order' => $image['sort_order'] ?? $index
                 ];
                 

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 
 const sql = query => execFileSync('mysql', ['-h',process.env.DB_HOST,'-u',process.env.DB_USER,'-N',process.env.DB_NAME,'-e',query],
@@ -85,6 +86,16 @@ assert.equal((await api('GET','/orders/1')).payment_status,'paid');
 const draft = await api('POST','/admin/products',{name:'Draft product',price:111,stock_quantity:0,is_active:false},201);
 assert.equal((await api('GET','/admin/products?status=inactive&out_of_stock=1'))[0].id,draft.id);
 assert.equal((await api('GET','/products?search=Draft')).length,0);
+const upload = new FormData();
+upload.append('images[]',new Blob([readFileSync('public/assets/hero-img-optimized.jpg')],{type:'image/jpeg'}),'sample.jpg');
+const uploaded = await fetch(origin+'/api/admin/products/'+draft.id+'/images',{
+  method:'POST', headers:{Authorization:'Bearer '+token}, body:upload
+});
+assert.equal(uploaded.status,200,'Admin image upload failed');
+const [image] = (await api('GET','/admin/products/'+draft.id+'/images')).images;
+assert.equal(Number(image.is_primary),1);
+assert.equal((await fetch(origin+image.image_url)).headers.get('content-type'),'image/jpeg');
+await api('GET','/products/'+draft.id+'/images',undefined,404);
 assert.equal((await api('GET','/products?sort=price_desc&category_id=1'))[0].name,'Face wash');
 await api('PUT','/admin/products/1',{price:290});
 assert.equal((await api('GET','/products/1')).price,290);

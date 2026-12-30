@@ -525,7 +525,7 @@ class AdminProductManager {
 
     // Load existing images
     try {
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products/${product.id}/images`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${product.id}/images`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('admin_auth_token')}`,
           'Content-Type': 'application/json'
@@ -563,6 +563,7 @@ class AdminProductManager {
     const formData = new FormData(e.target);
     const productData = Object.fromEntries(formData.entries());
     
+    delete productData.images; // File bytes are sent separately as multipart data.
     // Convert checkbox value
     productData.is_active = document.getElementById('productActive').checked;
     
@@ -665,7 +666,7 @@ class AdminProductManager {
     // Set primary image
     const primaryImage = this.uploadedImages.find(img => img.isPrimary);
     if (primaryImage && !primaryImage.existing) {
-      formData.append('is_primary', 'true');
+      formData.append('primary_index', String(newImages.indexOf(primaryImage)));
     }
 
     const token = localStorage.getItem('admin_auth_token');
@@ -743,13 +744,13 @@ class AdminProductManager {
         <img src="${image.url}" alt="${image.altText || 'Product image'}">
         ${image.isPrimary ? '<div class="primary-badge">Primary</div>' : ''}
         <div class="image-overlay">
-          <button class="image-action image-action--view" onclick="adminProductManager.showImagePreview('${image.url}')" title="Preview">
+          <button type="button" class="image-action image-action--view" onclick="adminProductManager.showImagePreview('${image.url}')" title="Preview">
             <i class="ri-eye-line"></i>
           </button>
-          <button class="image-action image-action--primary" onclick="adminProductManager.setPrimaryImage(${index})" title="Set as Primary">
+          <button type="button" class="image-action image-action--primary" onclick="adminProductManager.setPrimaryImage(${index})" title="Set as Primary">
             <i class="ri-star-line"></i>
           </button>
-          <button class="image-action image-action--danger" onclick="adminProductManager.removeImage(${index})" title="Remove">
+          <button type="button" class="image-action image-action--danger" onclick="adminProductManager.removeImage(${index})" title="Remove">
             <i class="ri-delete-bin-line"></i>
           </button>
         </div>

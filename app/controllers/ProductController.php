@@ -516,7 +516,7 @@ class ProductController {
             }
             
             // Check if product exists
-            $product = $this->productModel->getProductById((int)$id);
+            $product = $this->productModel->getProductById((int)$id, true);
             if (!$product) {
                 Response::notFound('Product not found');
                 return;
@@ -542,7 +542,8 @@ class ProductController {
                             'name' => $files['name'][$i],
                             'type' => $files['type'][$i],
                             'tmp_name' => $files['tmp_name'][$i],
-                            'size' => $files['size'][$i]
+                            'size' => $files['size'][$i],
+                            'error' => $files['error'][$i]
                         ];
                         
                         $uploadResult = $imageService->uploadProductImage($fileInfo, (int)$id);
@@ -562,6 +563,8 @@ class ProductController {
                 return;
             }
             
+            $primary = (int)($_POST['primary_index'] ?? (empty($product['images']) ? 0 : -1));
+            if (isset($uploadedImages[$primary])) $uploadedImages[$primary]['is_primary'] = true;
             // Update product images in database
             $this->productModel->addProductImages((int)$id, $uploadedImages);
             
@@ -602,7 +605,8 @@ class ProductController {
             }
             
             // Check if product exists
-            $product = $this->productModel->getProductById((int)$id);
+            $admin = str_starts_with($this->request['path'] ?? '', '/api/admin/') && AuthMiddleware::isAdmin();
+            $product = $this->productModel->getProductById((int)$id, $admin);
             if (!$product) {
                 Response::notFound('Product not found');
                 return;

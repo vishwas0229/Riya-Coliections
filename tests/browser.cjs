@@ -9,7 +9,11 @@ async function shop(browser) {
   const errors = [];
   page.on('pageerror', e => {console.log(e.stack.slice(0,380)); errors.push(e.message)});
   page.on('console', m => {if(m.type()==='error' && !m.text().includes('Failed to load resource')) console.log(m.text().slice(0,200))});
-  page.on('response', r => { if(r.url().includes('/api/')) console.log(r.request().method(),new URL(r.url()).pathname,r.status()) });
+  page.on('response', r => { if(r.url().includes('/api/')) {
+    const path = new URL(r.url()).pathname;
+    console.log(r.request().method(),path,r.status());
+    if (r.status() >= 400) errors.push(path + ' returned ' + r.status());
+  } });
   await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
   const buyer = {firstName:'Demo',lastName:'Customer', phone:'9876543210'};
   const credentials = {email:'shopper@example.com',password:'Test!1'+randomUUID()};

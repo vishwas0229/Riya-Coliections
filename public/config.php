@@ -943,6 +943,10 @@ class IntegratedRouter {
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']
         ];
         
+        $this->routes['GET']['/api/admin/products/{id}/images'] = [
+            'handler' => ['ProductController', 'getImages'],
+            'middleware' => ['AuthMiddleware', 'AdminMiddleware']
+        ];
         $this->routes['GET']['/api/products/{id}/images'] = [
             'handler' => ['ProductController', 'getImages']
         ];
