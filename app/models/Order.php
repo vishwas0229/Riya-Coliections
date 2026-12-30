@@ -234,6 +234,10 @@ class Order extends DatabaseModel {
                     LEFT JOIN order_items oi ON o.id = oi.order_id
                     WHERE o.user_id = ?";
             $params = [$userId];
+            if (!empty($filters['search'])) {
+                $sql .= ' AND o.order_number LIKE ?';
+                $params[] = '%' . $filters['search'] . '%';
+            }
             
             if (!empty($filters['status'])) {
                 $sql .= " AND o.status = ?";
@@ -259,6 +263,10 @@ class Order extends DatabaseModel {
             // Get total count
             $countSql = "SELECT COUNT(*) FROM orders WHERE user_id = ?";
             $countParams = [$userId];
+            if (!empty($filters['search'])) {
+                $countSql .= ' AND order_number LIKE ?';
+                $countParams[] = '%' . $filters['search'] . '%';
+            }
             
             if (!empty($filters['status'])) {
                 $countSql .= " AND status = ?";
@@ -271,7 +279,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $countSql .= " AND created_at <= ?";
+                $countSql .= " AND created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $countParams[] = $filters['date_to'];
             }
             

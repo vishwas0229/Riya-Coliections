@@ -386,7 +386,8 @@ const ApiService = {
     async getAll(filters = {}) {
       const {category, limit, minPrice, maxPrice, inStock, outOfStock, brands, ...params} = filters;
       const result = await api.get(API_CONFIG.ENDPOINTS.PRODUCTS, {
-        ...params, category_id:category ?? params.category_id, per_page:limit ?? params.per_page,
+        ...params, sort:params.sort === 'newest' ? 'created_desc' : params.sort?.replace('-', '_'),
+        category_id:category ?? params.category_id, per_page:limit ?? params.per_page,
         min_price:minPrice, max_price:maxPrice, in_stock:inStock, out_of_stock:outOfStock, brand:brands
       });
       return productList(result);
@@ -770,7 +771,8 @@ const ApiService = {
      * @returns {Promise<Object>} Orders data
      */
     async getAll(filters = {}) {
-      return api.get(API_CONFIG.ENDPOINTS.ORDERS.LIST, filters);
+      const {limit, ...params} = filters;
+      return api.get(API_CONFIG.ENDPOINTS.ORDERS.LIST, {...params, per_page:limit ?? params.per_page});
     },
 
     /**

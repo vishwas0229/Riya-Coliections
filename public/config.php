@@ -634,7 +634,7 @@ class IntegratedRouter {
             $params = [];
             
             // Convert route pattern to regex
-            $regex = preg_replace('/\{([^}]+)\}/', '([^/]+)', $pattern);
+            $regex = preg_replace('/\{([^}]+)\}/', '([^/]+)', str_replace('{id}', '([0-9]+)', $pattern));
             $regex = '#^' . $regex . '$#';
             
             if (preg_match($regex, $path, $matches)) {
@@ -892,6 +892,10 @@ class IntegratedRouter {
         ];
         
         // Admin product routes
+        $this->routes['GET']['/api/admin/products'] = [
+            'handler' => ['ProductController', 'getAll'],
+            'middleware' => ['AuthMiddleware','AdminMiddleware']
+        ];
         $this->routes['POST']['/api/admin/products'] = [
             'handler' => ['ProductController', 'create'],
             'middleware' => ['AuthMiddleware', 'AdminMiddleware']

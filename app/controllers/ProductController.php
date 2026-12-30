@@ -55,6 +55,11 @@ class ProductController {
         try {
             // Extract query parameters
             $filters = $this->extractFilters();
+            if ($this->request['path'] === '/api/admin/products' && AuthMiddleware::isAdmin()) {
+                $filters['admin'] = true;
+                $filters['status'] = $this->request['query']['status'] ?? '';
+                $filters['low_stock'] = !empty($this->request['query']['low_stock']);
+            }
             $page = (int)($this->request['query']['page'] ?? 1);
             $perPage = min((int)($this->request['query']['per_page'] ?? 20), 100); // Max 100 per page
             
@@ -1293,10 +1298,11 @@ class ProductController {
             $filters['in_stock'] = filter_var($query['in_stock'], FILTER_VALIDATE_BOOLEAN);
         }
         
+        $filters['out_of_stock'] = filter_var($query['out_of_stock'] ?? false, FILTER_VALIDATE_BOOLEAN);
         // Sort filter
         if (!empty($query['sort'])) {
             $validSorts = [
-                'name_asc', 'name_desc',
+                'featured', 'popularity', 'name_asc', 'name_desc',
                 'price_asc', 'price_desc',
                 'created_asc', 'created_desc',
                 'stock_asc', 'stock_desc',

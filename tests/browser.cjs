@@ -58,6 +58,15 @@ async function shop(browser) {
   await page.click('#loginBtn');
   await page.waitForURL('**/admin-dashboard.html');
   await page.waitForSelector('#recentOrdersBody tr td:nth-child(2)');
+  await page.click('.admin-nav-link[data-section="products"]');
+  await page.locator('#productsTableBody .action-btn--edit').first().click();
+  await page.fill('#productPrice','349');
+  const [edit] = await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='PUT' && r.url().includes('/admin/products/')),
+    page.click('#saveProductBtn')
+  ]);
+  assert.equal(edit.status(),200);
+  await page.waitForSelector('#productModalOverlay.show', {state:'hidden'});
   await page.click('.admin-nav-link[data-section="orders"]');
   await page.waitForSelector('#ordersTableBody .order-number');
   await page.locator('#ordersTableBody .order-number').first().click();

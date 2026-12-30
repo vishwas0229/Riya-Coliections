@@ -179,7 +179,7 @@ class AdminProductManager {
       };
 
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products?${new URLSearchParams(params)}`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products?${new URLSearchParams(params)}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -384,7 +384,7 @@ class AdminProductManager {
   updateProductsStats() {
     const totalEl = document.getElementById('totalProductsCount');
     const activeEl = document.getElementById('activeProductsCount');
-    const lowStockEl = document.getElementById('lowStockCount');
+    const lowStockEl = document.getElementById('productLowStockCount');
 
     if (totalEl) totalEl.textContent = this.totalItems;
     
@@ -416,15 +416,15 @@ class AdminProductManager {
     // Get filter values
     const categoryFilter = document.getElementById('categoryFilter');
     const stockFilter = document.getElementById('stockFilter');
-    const statusFilter = document.getElementById('statusFilter');
+    const productStatusFilter = document.getElementById('productStatusFilter');
     const sortBy = document.getElementById('sortBy');
     const sortOrder = document.getElementById('sortOrder');
 
-    if (categoryFilter?.value) filters.category = categoryFilter.value;
-    if (stockFilter?.value) filters.stockStatus = stockFilter.value;
-    if (statusFilter?.value) filters.status = statusFilter.value;
-    if (sortBy?.value) filters.sortBy = sortBy.value;
-    if (sortOrder?.value) filters.sortOrder = sortOrder.value;
+    if (categoryFilter?.value) filters.category_id = categoryFilter.value;
+    if (stockFilter?.value) filters[stockFilter.value] = 1;
+    if (productStatusFilter?.value) filters.status = productStatusFilter.value;
+    const field = {created_at:'created',stock_quantity:'stock'}[sortBy.value] || sortBy.value;
+    filters.sort = field + '_' + sortOrder.value;
 
     // Apply search if exists
     const searchInput = document.getElementById('productSearch');
@@ -445,7 +445,7 @@ class AdminProductManager {
     document.getElementById('productSearch').value = '';
     document.getElementById('categoryFilter').value = '';
     document.getElementById('stockFilter').value = '';
-    document.getElementById('statusFilter').value = '';
+    document.getElementById('productStatusFilter').value = '';
     document.getElementById('sortBy').value = 'created_at';
     document.getElementById('sortOrder').value = 'desc';
 
@@ -520,7 +520,7 @@ class AdminProductManager {
     document.getElementById('productCategory').value = product.category?.id || '';
     document.getElementById('productSku').value = product.sku || '';
     document.getElementById('productPrice').value = product.price || '';
-    document.getElementById('productStock').value = product.stockQuantity || '';
+    document.getElementById('productStock').value = product.stockQuantity ?? '';
     document.getElementById('productActive').checked = product.isActive !== false;
 
     // Load existing images
@@ -537,9 +537,9 @@ class AdminProductManager {
         if (data.success && data.data.images) {
           this.uploadedImages = data.data.images.map(img => ({
             id: img.id,
-            url: img.url,
-            altText: img.altText,
-            isPrimary: img.isPrimary,
+            url: img.image_url || img.url,
+            altText: img.alt_text || img.altText,
+            isPrimary: Boolean(img.is_primary ?? img.isPrimary),
             existing: true
           }));
           this.updateUploadedImagesDisplay();
