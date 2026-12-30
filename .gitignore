@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+/app/logs/
+/app/cache/
+/app/storage/
+/storage/credentials/*
+!/storage/credentials/.htaccess
+/storage/cache/
+/storage/logs/
+/logs/
+/public/uploads/
+/vendor/
+/coverage/
+.phpunit.result.cache
+/node_modules/
