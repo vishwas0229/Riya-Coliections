@@ -174,12 +174,12 @@ class AdminProductManager {
       
       const params = {
         page: this.currentPage,
-        limit: this.itemsPerPage,
+        per_page: this.itemsPerPage,
         ...this.currentFilters
       };
 
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products?${new URLSearchParams(params)}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -190,7 +190,7 @@ class AdminProductManager {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      const data = await response.json();
+      const data = productList(await response.json());
       
       if (data.success) {
         this.products = data.data.products;
@@ -384,7 +384,7 @@ class AdminProductManager {
   updateProductsStats() {
     const totalEl = document.getElementById('totalProductsCount');
     const activeEl = document.getElementById('activeProductsCount');
-    const lowStockEl = document.getElementById('lowStockCount');
+    const lowStockEl = document.getElementById('productLowStockCount');
 
     if (totalEl) totalEl.textContent = this.totalItems;
     
@@ -416,15 +416,15 @@ class AdminProductManager {
     // Get filter values
     const categoryFilter = document.getElementById('categoryFilter');
     const stockFilter = document.getElementById('stockFilter');
-    const statusFilter = document.getElementById('statusFilter');
+    const productStatusFilter = document.getElementById('productStatusFilter');
     const sortBy = document.getElementById('sortBy');
     const sortOrder = document.getElementById('sortOrder');
 
-    if (categoryFilter?.value) filters.category = categoryFilter.value;
-    if (stockFilter?.value) filters.stockStatus = stockFilter.value;
-    if (statusFilter?.value) filters.status = statusFilter.value;
-    if (sortBy?.value) filters.sortBy = sortBy.value;
-    if (sortOrder?.value) filters.sortOrder = sortOrder.value;
+    if (categoryFilter?.value) filters.category_id = categoryFilter.value;
+    if (stockFilter?.value) filters[stockFilter.value] = 1;
+    if (productStatusFilter?.value) filters.status = productStatusFilter.value;
+    const field = {created_at:'created',stock_quantity:'stock'}[sortBy.value] || sortBy.value;
+    filters.sort = field + '_' + sortOrder.value;
 
     // Apply search if exists
     const searchInput = document.getElementById('productSearch');
@@ -445,7 +445,7 @@ class AdminProductManager {
     document.getElementById('productSearch').value = '';
     document.getElementById('categoryFilter').value = '';
     document.getElementById('stockFilter').value = '';
-    document.getElementById('statusFilter').value = '';
+    document.getElementById('productStatusFilter').value = '';
     document.getElementById('sortBy').value = 'created_at';
     document.getElementById('sortOrder').value = 'desc';
 
@@ -520,12 +520,12 @@ class AdminProductManager {
     document.getElementById('productCategory').value = product.category?.id || '';
     document.getElementById('productSku').value = product.sku || '';
     document.getElementById('productPrice').value = product.price || '';
-    document.getElementById('productStock').value = product.stockQuantity || '';
+    document.getElementById('productStock').value = product.stockQuantity ?? '';
     document.getElementById('productActive').checked = product.isActive !== false;
 
     // Load existing images
     try {
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products/${product.id}/images`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${product.id}/images`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('admin_auth_token')}`,
           'Content-Type': 'application/json'
@@ -537,9 +537,9 @@ class AdminProductManager {
         if (data.success && data.data.images) {
           this.uploadedImages = data.data.images.map(img => ({
             id: img.id,
-            url: img.url,
-            altText: img.altText,
-            isPrimary: img.isPrimary,
+            url: img.image_url || img.url,
+            altText: img.alt_text || img.altText,
+            isPrimary: Boolean(img.is_primary ?? img.isPrimary),
             existing: true
           }));
           this.updateUploadedImagesDisplay();
@@ -563,6 +563,7 @@ class AdminProductManager {
     const formData = new FormData(e.target);
     const productData = Object.fromEntries(formData.entries());
     
+    delete productData.images; // File bytes are sent separately as multipart data.
     // Convert checkbox value
     productData.is_active = document.getElementById('productActive').checked;
     
@@ -586,7 +587,7 @@ class AdminProductManager {
       if (response.success) {
         // Handle image uploads if any
         if (this.uploadedImages.some(img => !img.existing)) {
-          await this.uploadProductImages(response.data.product.id);
+          await this.uploadProductImages(response.data.id);
         }
 
         NotificationManager.show(
@@ -613,7 +614,7 @@ class AdminProductManager {
    */
   async createProduct(productData) {
     const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/products`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -630,7 +631,7 @@ class AdminProductManager {
    */
   async updateProduct(productId, productData) {
     const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -655,7 +656,7 @@ class AdminProductManager {
     // Add image files
     newImages.forEach((img, index) => {
       if (img.file) {
-        formData.append('images', img.file);
+        formData.append('images[]', img.file);
         if (img.altText) {
           formData.append('alt_text', img.altText);
         }
@@ -665,11 +666,11 @@ class AdminProductManager {
     // Set primary image
     const primaryImage = this.uploadedImages.find(img => img.isPrimary);
     if (primaryImage && !primaryImage.existing) {
-      formData.append('is_primary', 'true');
+      formData.append('primary_index', String(newImages.indexOf(primaryImage)));
     }
 
     const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}/images`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}/images`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`
@@ -743,13 +744,13 @@ class AdminProductManager {
         <img src="${image.url}" alt="${image.altText || 'Product image'}">
         ${image.isPrimary ? '<div class="primary-badge">Primary</div>' : ''}
         <div class="image-overlay">
-          <button class="image-action image-action--view" onclick="adminProductManager.showImagePreview('${image.url}')" title="Preview">
+          <button type="button" class="image-action image-action--view" onclick="adminProductManager.showImagePreview('${image.url}')" title="Preview">
             <i class="ri-eye-line"></i>
           </button>
-          <button class="image-action image-action--primary" onclick="adminProductManager.setPrimaryImage(${index})" title="Set as Primary">
+          <button type="button" class="image-action image-action--primary" onclick="adminProductManager.setPrimaryImage(${index})" title="Set as Primary">
             <i class="ri-star-line"></i>
           </button>
-          <button class="image-action image-action--danger" onclick="adminProductManager.removeImage(${index})" title="Remove">
+          <button type="button" class="image-action image-action--danger" onclick="adminProductManager.removeImage(${index})" title="Remove">
             <i class="ri-delete-bin-line"></i>
           </button>
         </div>
@@ -829,7 +830,7 @@ class AdminProductManager {
         const data = await response.json();
         if (data.success) {
           // Open product in new tab (customer view)
-          window.open(`../test-product-detail.html?id=${productId}`, '_blank');
+          window.open(`product.html?id=${productId}`, '_blank');
         }
       }
     } catch (error) {
@@ -860,7 +861,7 @@ class AdminProductManager {
 
     try {
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`,

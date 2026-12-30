@@ -32,8 +32,7 @@ class AdminController {
         $this->userModel = new User();
         $this->orderModel = new Order();
         $this->productModel = new Product();
-        $this->paymentService = new PaymentService();
-        $this->emailService = new EmailService();
+
     }
     
     /**
@@ -92,7 +91,28 @@ class AdminController {
      * 
      * @return void
      */
+    public function getAllUsers() {
+        return $this->getUsersList($_GET);
+    }
+
     public function getDashboard() {
+        $overview = [
+            'total_orders' => (int)$this->db->fetchColumn('SELECT COUNT(*) FROM orders'),
+            'pending' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM orders WHERE status IN ('pending','confirmed')"),
+            'processing' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM orders WHERE status='processing'"),
+            'total_products' => (int)$this->db->fetchColumn('SELECT COUNT(*) FROM products WHERE is_active=1'),
+            'total_customers' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM users WHERE role='customer'"),
+            'total_revenue' => (float)$this->db->fetchColumn("SELECT SUM(total_amount) FROM orders WHERE payment_status='paid'"),
+            'low_stock' => (int)$this->db->fetchColumn('SELECT COUNT(*) FROM products WHERE is_active=1 AND stock_quantity < 5')
+        ];
+        Response::success('Dashboard', [
+            'overview' => $overview,
+            'recent_orders' => $this->orderModel->getAllOrders([], 1, 10)['orders'],
+            'top_products' => $this->getTopProducts()
+        ]);
+    }
+
+    private function getDetailedDashboard() {
         try {
             $dashboard = [
                 'overview' => $this->getDashboardOverview(),
@@ -498,7 +518,7 @@ class AdminController {
         $users = $this->db->fetchAll($sql, $sqlParams);
         $total = $this->db->fetchColumn($countSql, array_slice($sqlParams, 0, -2));
         
-        Response::success([
+        Response::success('Results', [
             'users' => $users,
             'pagination' => [
                 'current_page' => $page,
@@ -533,7 +553,7 @@ class AdminController {
             'last_order_date' => $this->getLastOrderDate($userId)
         ];
         
-        Response::success([
+        Response::success('Results', [
             'user' => $user,
             'orders' => $orders['orders'],
             'statistics' => $stats
@@ -613,7 +633,7 @@ class AdminController {
                 Response::error('Failed to update order');
             }
         } else {
-            Response::badRequest('No valid update parameters provided');
+            Response::error('No valid update parameters provided');
         }
     }
     

@@ -275,7 +275,7 @@ class ProfileManager {
     try {
       // Load orders for stats
       const ordersResponse = await ApiService.orders.getAll({ limit: 100 });
-      this.orders = ordersResponse.orders || [];
+      this.orders = ordersResponse.data.orders || [];
 
       // Load addresses for count
       const addressesResponse = await ApiService.addresses.getAll();
@@ -307,7 +307,7 @@ class ProfileManager {
     const totalOrders = this.orders.length;
     const totalSpent = this.orders.reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
     const pendingOrders = this.orders.filter(order => 
-      ['placed', 'processing', 'shipped', 'out_for_delivery'].includes(order.status)
+      ['pending', 'confirmed', 'placed', 'processing', 'shipped', 'out_for_delivery'].includes(order.status)
     ).length;
     const savedAddresses = this.addresses.length;
 
@@ -419,7 +419,7 @@ class ProfileManager {
 
       // Fetch orders
       const response = await ApiService.orders.getAll(params);
-      const orders = response.orders || [];
+      const orders = response.data.orders || [];
       const pagination = response.pagination || {};
 
       if (orders.length === 0) {
@@ -488,7 +488,7 @@ class ProfileManager {
           ${detailed ? `
           <div class="order-detail">
             <div class="order-detail-label">Items</div>
-            <div class="order-detail-value">${items.length} item${items.length !== 1 ? 's' : ''}</div>
+            <div class="order-detail-value">${order.items_count ?? items.length} item${(order.items_count ?? items.length) !== 1 ? 's' : ''}</div>
           </div>
           ` : ''}
         </div>
@@ -496,10 +496,10 @@ class ProfileManager {
         ${itemsPreview.length > 0 ? `
         <div class="order-items">
           ${itemsPreview.map(item => `
-            <img src="${item.image_url || '../assets/placeholder.jpg'}" 
+            <img src="${item.image_url || '/assets/logo.svg'}"
                  alt="${item.product_name}" 
                  class="order-item-image"
-                 onerror="this.src='../assets/placeholder.jpg'">
+                 onerror="this.src='/assets/logo.svg'">
           `).join('')}
           ${items.length > 3 ? `<span class="more-items">+${items.length - 3} more</span>` : ''}
         </div>
@@ -509,6 +509,10 @@ class ProfileManager {
           <button class="btn btn--outline btn--small" onclick="profileManager.viewOrderDetails('${order.id}')">
             View Details
           </button>
+          ${['pending','confirmed'].includes(order.status) && order.payment_status === 'pending' ? `
+          <button class="btn btn--outline btn--small" onclick="profileManager.cancelOrder(${order.id})">
+            Cancel order
+          </button>` : ''}
           ${this.canTrackOrder(order.status) ? `
           <button class="btn btn--primary btn--small" onclick="profileManager.trackOrder('${order.id}')">
             Track Order
@@ -524,6 +528,16 @@ class ProfileManager {
    * @param {string} status - Order status
    * @returns {boolean} Can track
    */
+  async cancelOrder(id) {
+    if (!confirm('Cancel this order and release its items?')) return;
+    try {
+      await api.put('/orders/' + id + '/cancel', {});
+      await this.loadOrders();
+    } catch (error) {
+      this.showError(error.message || 'Could not cancel this order');
+    }
+  }
+
   canTrackOrder(status) {
     return ['processing', 'shipped', 'out_for_delivery'].includes(status);
   }
@@ -589,7 +603,7 @@ class ProfileManager {
       this.showLoading();
       
       const response = await ApiService.orders.getById(orderId);
-      const order = response.order;
+      const order = response.data;
 
       this.showOrderDetailModal(order);
       
@@ -628,10 +642,10 @@ class ProfileManager {
             <div class="order-items-list">
               ${items.map(item => `
                 <div class="order-item-detail">
-                  <img src="${item.image_url || '../assets/placeholder.jpg'}" 
+                  <img src="${item.image_url || '/assets/logo.svg'}"
                        alt="${item.product_name}" 
                        class="item-image"
-                       onerror="this.src='../assets/placeholder.jpg'">
+                       onerror="this.src='/assets/logo.svg'">
                   <div class="item-info">
                     <h6>${item.product_name}</h6>
                     <p>Quantity: ${item.quantity}</p>

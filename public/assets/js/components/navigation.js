@@ -388,7 +388,7 @@ class Navigation {
     this.saveRecentSearch(query);
 
     // Navigate to search results
-    window.location.href = `pages/products.html?search=${encodeURIComponent(query)}`;
+    window.location.href = `/pages/products.html?search=${encodeURIComponent(query)}`;
   }
 
   /**
@@ -432,7 +432,7 @@ class Navigation {
 
     const suggestionsHTML = products.map(product => `
       <div class="search-suggestion" data-product-id="${product.id}">
-        <img src="${product.primaryImage || 'assets/placeholder.jpg'}" 
+        <img src="${product.primaryImage || '/assets/logo.svg'}"
              alt="${product.name}" 
              class="search-suggestion__image">
         <div class="search-suggestion__content">
@@ -447,7 +447,7 @@ class Navigation {
       <div class="search-suggestions">
         ${suggestionsHTML}
         <div class="search-view-all">
-          <a href="pages/products.html?search=${encodeURIComponent(query)}" class="search-view-all-link">
+          <a href="/pages/products.html?search=${encodeURIComponent(query)}" class="search-view-all-link">
             View all results for "${query}"
           </a>
         </div>
@@ -459,7 +459,7 @@ class Navigation {
     suggestions.forEach(suggestion => {
       DOMUtils.addEventListener(suggestion, 'click', () => {
         const productId = suggestion.dataset.productId;
-        window.location.href = `pages/product.html?id=${productId}`;
+        window.location.href = `/pages/product.html?id=${productId}`;
       });
     });
   }

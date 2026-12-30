@@ -120,7 +120,7 @@ class AdminAuth {
    * Make admin login API call
    */
   async loginAdmin(credentials) {
-    const response = await fetch(`${API_CONFIG.BASE_URL}/auth/admin/login`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -142,17 +142,17 @@ class AdminAuth {
   storeAdminAuth(authData) {
     // Store admin token
     if (authData.tokens) {
-      localStorage.setItem('admin_auth_token', authData.tokens.accessToken);
-      if (authData.tokens.refreshToken) {
-        localStorage.setItem('admin_refresh_token', authData.tokens.refreshToken);
+      localStorage.setItem('admin_auth_token', authData.tokens.access_token);
+      if (authData.tokens.refresh_token) {
+        localStorage.setItem('admin_refresh_token', authData.tokens.refresh_token);
       }
     } else if (authData.token) {
       localStorage.setItem('admin_auth_token', authData.token);
     }
     
     // Store admin data
-    if (authData.admin) {
-      localStorage.setItem('admin_user_data', JSON.stringify(authData.admin));
+    if (authData.user) {
+      localStorage.setItem('admin_user_data', JSON.stringify(authData.user));
     }
   }
 
@@ -176,7 +176,7 @@ class AdminAuth {
 
       if (response.ok) {
         const data = await response.json();
-        if (data.success && data.data.user && data.data.user.type === 'admin') {
+        if (data.success && data.data.user && data.data.user.role === 'admin') {
           // Token is valid and user is admin, redirect to dashboard
           window.location.href = 'admin-dashboard.html';
         }

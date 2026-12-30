@@ -74,11 +74,46 @@ class OrderController {
             // Validate required fields
             $this->validateOrderCreationData($input);
             
+            if (empty($input['shipping_address_id'])) {
+                throw new InvalidArgumentException('Shipping address required', 422);
+            }
+            if (!in_array($input['payment_method'], ['cod', 'razorpay'], true)) {
+                throw new InvalidArgumentException('Unsupported payment method', 422);
+            }
+            if ($input['payment_method'] === 'cod' && !env('COD_ENABLED', true)) {
+                throw new InvalidArgumentException('Cash on delivery unavailable', 422);
+            }
+            if ($input['payment_method'] === 'razorpay' && (!env('RAZORPAY_KEY_ID') || !env('RAZORPAY_KEY_SECRET'))) {
+                throw new InvalidArgumentException('Online payments unavailable', 422);
+            }
+            $key = $input['checkout_key'] ?? null;
+            if ($key !== null && (!is_string($key) || !preg_match('/^[a-z0-9_-]{16,80}$/i', $key))) {
+                throw new InvalidArgumentException('Invalid checkout reference', 422);
+            }
+            if ($key !== null) {
+                $previous = $this->orderModel->first(['user_id' => $user['id'], 'checkout_key' => $key]);
+                if ($previous) {
+                    $order = $this->orderModel->getOrderById($previous['id']);
+                    $items = static function (array $rows): array {
+                        $pairs = array_map(static fn($item) => [(int)($item['product_id'] ?? 0), (int)($item['quantity'] ?? 0)], $rows);
+                        sort($pairs);
+                        return $pairs;
+                    };
+                    if (!$order || $order['status'] === 'cancelled' ||
+                        $previous['payment_method'] !== $input['payment_method'] ||
+                        (int)$previous['shipping_address_id'] !== (int)$input['shipping_address_id'] ||
+                        $items($order['items']) !== $items($input['items'])) {
+                        throw new RuntimeException('Checkout changed. Start a new checkout.', 409);
+                    }
+                    return Response::success('Order already saved', $order);
+                }
+            }
             // Prepare order data
             $orderData = [
                 'user_id' => $user['id'],
                 'payment_method' => $input['payment_method'],
-                'currency' => $input['currency'] ?? 'INR',
+                'currency' => 'INR',
+                'checkout_key' => $key,
                 'shipping_address_id' => $input['shipping_address_id'] ?? null,
                 'billing_address_id' => $input['billing_address_id'] ?? null,
                 'notes' => $input['notes'] ?? null,
@@ -381,7 +416,8 @@ class OrderController {
             
             Response::success('Orders retrieved successfully', [
                 'orders' => $result['orders'],
-                'pagination' => $result['pagination']
+                'pagination' => $result['pagination'],
+                'statistics' => $this->orderModel->getOrderStats()
             ]);
             
         } catch (Exception $e) {
@@ -540,7 +576,7 @@ class OrderController {
                 continue;
             }
             
-            if (empty($item['quantity']) || !is_numeric($item['quantity']) || $item['quantity'] <= 0) {
+            if (empty($item['quantity']) || !filter_var($item['quantity'], FILTER_VALIDATE_INT) || $item['quantity'] < 1 || $item['quantity'] > 99) {
                 $errors[] = "Valid quantity is required for item {$index}";
                 continue;
             }
@@ -617,6 +653,9 @@ class OrderController {
             $filters['payment_method'] = $this->request['query']['payment_method'];
         }
         
+        if (!empty($this->request['query']['payment_status'])) {
+            $filters['payment_status'] = $this->request['query']['payment_status'];
+        }
         // Date range filters
         if (!empty($this->request['query']['date_from'])) {
             $filters['date_from'] = $this->request['query']['date_from'];

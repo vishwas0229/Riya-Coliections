@@ -4,19 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shopping Cart - Riya Collections</title>
-    <meta name="description" content="Review your selected cosmetic products and proceed to checkout. Manage quantities, apply coupons, and complete your purchase.">
+    <meta name="description" content="Review your selected cosmetic products and proceed to checkout. Manage quantities and complete your purchase.">
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
     
     <!-- Preload critical resources -->
-    <link rel="preload" href="../src/css/main.css" as="style">
-    <link rel="preload" href="../src/css/cart.css" as="style">
+    <link rel="preload" href="../assets/css/main.css" as="style">
+    <link rel="preload" href="../assets/css/cart.css" as="style">
     
     <!-- Stylesheets -->
-    <link rel="stylesheet" href="../src/css/main.css">
-    <link rel="stylesheet" href="../src/css/cart.css">
-    <link rel="stylesheet" href="../src/css/accessibility.css">
+    <link rel="stylesheet" href="../assets/css/main.css">
+    <link rel="stylesheet" href="../assets/css/cart.css">
+    <link rel="stylesheet" href="../assets/css/accessibility.css">
     
     <!-- Font preconnect for performance -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,10 +44,10 @@
                         <a href="products.html" class="nav__link">Products</a>
                     </li>
                     <li class="nav__item">
-                        <a href="about.html" class="nav__link">About</a>
+                        <a href="help.html#about" class="nav__link">About</a>
                     </li>
                     <li class="nav__item">
-                        <a href="contact.html" class="nav__link">Contact</a>
+                        <a href="help.html#faq" class="nav__link">Help</a>
                     </li>
                 </ul>
                 
@@ -74,7 +74,7 @@
                         <a href="login.html" class="nav__user-link">Login</a>
                         <a href="register.html" class="nav__user-link">Register</a>
                         <a href="profile.html" class="nav__user-link">Profile</a>
-                        <a href="orders.html" class="nav__user-link">Orders</a>
+                        <a href="profile.html#orders" class="nav__user-link">Orders</a>
                     </div>
                 </div>
                 
@@ -194,58 +194,6 @@
                             <div class="summary-card">
                                 <h3 class="summary-title">Order Summary</h3>
                                 
-                                <!-- Coupon Section -->
-                                <div class="coupon-section">
-                                    <div class="coupon-header">
-                                        <h4 class="coupon-title">
-                                            <i class="ri-coupon-line"></i>
-                                            Apply Coupon
-                                        </h4>
-                                        <button class="coupon-toggle" id="coupon-toggle">
-                                            <i class="ri-arrow-down-s-line"></i>
-                                        </button>
-                                    </div>
-                                    
-                                    <div class="coupon-form" id="coupon-form" style="display: none;">
-                                        <form class="coupon-input-form" id="coupon-input-form">
-                                            <div class="coupon-input-group">
-                                                <input type="text" 
-                                                       class="coupon-input" 
-                                                       id="coupon-code" 
-                                                       placeholder="Enter coupon code"
-                                                       autocomplete="off">
-                                                <button type="submit" class="coupon-apply-btn" id="coupon-apply-btn">
-                                                    <span class="btn-text">Apply</span>
-                                                    <div class="btn-loading" style="display: none;">
-                                                        <div class="loading-spinner"></div>
-                                                    </div>
-                                                </button>
-                                            </div>
-                                        </form>
-                                        
-                                        <!-- Applied Coupon -->
-                                        <div class="applied-coupon" id="applied-coupon" style="display: none;">
-                                            <div class="coupon-info">
-                                                <div class="coupon-details">
-                                                    <span class="coupon-code-text" id="applied-coupon-code"></span>
-                                                    <span class="coupon-description" id="applied-coupon-description"></span>
-                                                </div>
-                                                <button class="coupon-remove-btn" id="coupon-remove-btn" aria-label="Remove coupon">
-                                                    <i class="ri-close-line"></i>
-                                                </button>
-                                            </div>
-                                        </div>
-                                        
-                                        <!-- Available Coupons -->
-                                        <div class="available-coupons" id="available-coupons">
-                                            <h5 class="available-coupons-title">Available Offers</h5>
-                                            <div class="coupons-list" id="coupons-list">
-                                                <!-- Available coupons will be loaded here -->
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
                                 <!-- Price Breakdown -->
                                 <div class="price-breakdown">
                                     <div class="price-row">
@@ -421,23 +369,6 @@
         </div>
     </template>
 
-    <!-- Coupon Template -->
-    <template id="coupon-template">
-        <div class="coupon-item" data-coupon-code="">
-            <div class="coupon-content">
-                <div class="coupon-badge">
-                    <span class="coupon-discount"></span>
-                </div>
-                <div class="coupon-details">
-                    <h6 class="coupon-title"></h6>
-                    <p class="coupon-description"></p>
-                    <p class="coupon-validity"></p>
-                </div>
-            </div>
-            <button class="coupon-apply-btn">Apply</button>
-        </div>
-    </template>
-
     <!-- Confirmation Modal -->
     <div class="modal" id="clear-cart-modal">
         <div class="modal-overlay"></div>
@@ -473,18 +404,6 @@
                             Discover, shop, and enhance your natural beauty with our curated collection.
                         </p>
                         <div class="footer__social">
-                            <a href="#" class="footer__social-link" aria-label="Facebook">
-                                <i class="ri-facebook-fill"></i>
-                            </a>
-                            <a href="#" class="footer__social-link" aria-label="Instagram">
-                                <i class="ri-instagram-line"></i>
-                            </a>
-                            <a href="#" class="footer__social-link" aria-label="Twitter">
-                                <i class="ri-twitter-fill"></i>
-                            </a>
-                            <a href="#" class="footer__social-link" aria-label="YouTube">
-                                <i class="ri-youtube-fill"></i>
-                            </a>
                         </div>
                     </div>
                     
@@ -502,11 +421,8 @@
                     <div class="footer__section">
                         <h4 class="footer__section-title">Customer Service</h4>
                         <ul class="footer__links">
-                            <li><a href="contact.html" class="footer__link">Contact Us</a></li>
-                            <li><a href="shipping.html" class="footer__link">Shipping Info</a></li>
-                            <li><a href="returns.html" class="footer__link">Returns & Exchanges</a></li>
-                            <li><a href="faq.html" class="footer__link">FAQ</a></li>
-                            <li><a href="size-guide.html" class="footer__link">Size Guide</a></li>
+                            <li><a href="help.html#shipping" class="footer__link">Shipping Info</a></li>
+                            <li><a href="help.html#faq" class="footer__link">FAQ</a></li>
                         </ul>
                     </div>
                     
@@ -516,7 +432,7 @@
                             <li><a href="login.html" class="footer__link">Login</a></li>
                             <li><a href="register.html" class="footer__link">Register</a></li>
                             <li><a href="profile.html" class="footer__link">My Account</a></li>
-                            <li><a href="orders.html" class="footer__link">Order History</a></li>
+                            <li><a href="profile.html#orders" class="footer__link">Order History</a></li>
                             <li><a href="wishlist.html" class="footer__link">Wishlist</a></li>
                         </ul>
                     </div>
@@ -528,9 +444,6 @@
                             &copy; 2024 Riya Collections. All rights reserved.
                         </p>
                         <div class="footer__legal">
-                            <a href="privacy.html" class="footer__legal-link">Privacy Policy</a>
-                            <a href="terms.html" class="footer__legal-link">Terms of Service</a>
-                            <a href="cookies.html" class="footer__legal-link">Cookie Policy</a>
                         </div>
                     </div>
                 </div>
@@ -552,15 +465,15 @@
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
     
     <!-- Scripts -->
-    <script src="../src/js/config.js"></script>
-    <script src="../src/js/api.js"></script>
-    <script src="../src/js/utils.js"></script>
-    <script src="../src/js/components/accessibility.js"></script>
-    <script src="../src/js/components/notifications.js"></script>
-    <script src="../src/js/components/navigation.js"></script>
-    <script src="../src/js/components/search.js"></script>
-    <script src="../src/js/components/cart.js"></script>
-    <script src="../src/js/cart.js"></script>
-    <script src="../src/js/main.js"></script>
+    <script src="../assets/js/config.js"></script>
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/utils.js"></script>
+    <script src="../assets/js/components/accessibility.js"></script>
+    <script src="../assets/js/components/notifications.js"></script>
+    <script src="../assets/js/components/navigation.js"></script>
+    <script src="../assets/js/components/search.js"></script>
+    <script src="../assets/js/components/cart.js"></script>
+    <script src="../assets/js/cart.js"></script>
+    <script src="../assets/js/main.js"></script>
 </body>
 </html>

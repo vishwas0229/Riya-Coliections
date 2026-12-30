@@ -54,7 +54,7 @@ class Product extends DatabaseModel {
                 'category_id' => !empty($productData['category_id']) ? (int)$productData['category_id'] : null,
                 'brand' => !empty($productData['brand']) ? trim($productData['brand']) : null,
                 'sku' => !empty($productData['sku']) ? trim($productData['sku']) : $this->generateSKU($productData['name']),
-                'is_active' => $productData['is_active'] ?? true
+                'is_active' => (int)($productData['is_active'] ?? true)
             ];
             
             // Insert product
@@ -66,7 +66,7 @@ class Product extends DatabaseModel {
             }
             
             // Get created product with full details
-            $product = $this->getProductById($productId);
+            $product = $this->getProductById($productId, true);
             
             $this->commit();
             
@@ -94,12 +94,12 @@ class Product extends DatabaseModel {
      * @param int $productId Product ID
      * @return array|null Product data or null if not found
      */
-    public function getProductById($productId) {
+    public function getProductById($productId, $includeInactive = false) {
         try {
             $sql = "SELECT p.*, c.name as category_name, c.description as category_description
                     FROM products p
                     LEFT JOIN categories c ON p.category_id = c.id
-                    WHERE p.id = ? AND p.is_active = 1";
+                    WHERE p.id = ?" . ($includeInactive ? '' : ' AND p.is_active = 1');
             
             $product = $this->db->fetchOne($sql, [$productId]);
             
@@ -138,10 +138,16 @@ class Product extends DatabaseModel {
                     FROM products p
                     LEFT JOIN categories c ON p.category_id = c.id
                     LEFT JOIN product_images pi ON p.id = pi.product_id AND pi.is_primary = 1
-                    WHERE p.is_active = 1";
-            
+                    WHERE 1=1";
+
             $params = [];
             $conditions = [];
+            if (empty($filters['admin']) || ($filters['status'] ?? '') === 'active') {
+                $conditions[] = 'p.is_active = 1';
+            } elseif (($filters['status'] ?? '') === 'inactive') {
+                $conditions[] = 'p.is_active = 0';
+            }
+            if (!empty($filters['low_stock'])) $conditions[] = 'p.stock_quantity BETWEEN 1 AND 10';
             
             // Add search filter
             if (!empty($filters['search'])) {
@@ -158,8 +164,9 @@ class Product extends DatabaseModel {
             
             // Add brand filter
             if (!empty($filters['brand'])) {
-                $conditions[] = "p.brand = ?";
-                $params[] = $filters['brand'];
+                $brands = array_map('trim', explode(',', $filters['brand']));
+                $conditions[] = 'p.brand IN (' . implode(',', array_fill(0, count($brands), '?')) . ')';
+                $params = array_merge($params, $brands);
             }
             
             // Add price range filters
@@ -174,8 +181,8 @@ class Product extends DatabaseModel {
             }
             
             // Add stock filter
-            if (isset($filters['in_stock']) && $filters['in_stock']) {
-                $conditions[] = "p.stock_quantity > 0";
+            if (!empty($filters['in_stock']) !== !empty($filters['out_of_stock'])) {
+                $conditions[] = !empty($filters['in_stock']) ? 'p.stock_quantity > 0' : 'p.stock_quantity = 0';
             }
             
             // Add conditions to query
@@ -185,16 +192,11 @@ class Product extends DatabaseModel {
             
             // Add sorting
             $orderBy = $this->buildOrderBy($filters['sort'] ?? null);
-            $sql .= " ORDER BY " . $orderBy;
+            $sql .= " ORDER BY " . $orderBy . ', p.id DESC';
             
             // Get total count for pagination
-            $countSql = str_replace(
-                "SELECT p.*, c.name as category_name, pi.image_url as primary_image, pi.alt_text as primary_image_alt",
-                "SELECT COUNT(DISTINCT p.id)",
-                $sql
-            );
-            $countSql = preg_replace('/ORDER BY.*$/', '', $countSql);
-            
+            $countSql = 'SELECT COUNT(DISTINCT p.id) ' .
+                substr($sql, strpos($sql, 'FROM products'), strpos($sql, ' ORDER BY') - strpos($sql, 'FROM products'));
             $total = (int)$this->db->fetchColumn($countSql, $params);
             
             // Add pagination
@@ -276,11 +278,13 @@ class Product extends DatabaseModel {
                             $filteredData[$field] = (float)$value;
                             break;
                         case 'stock_quantity':
+                            $filteredData[$field] = (int)$value;
+                            break;
                         case 'category_id':
                             $filteredData[$field] = !empty($value) ? (int)$value : null;
                             break;
                         case 'is_active':
-                            $filteredData[$field] = (bool)$value;
+                            $filteredData[$field] = (int)(bool)$value;
                             break;
                         default:
                             $filteredData[$field] = $value;
@@ -305,7 +309,7 @@ class Product extends DatabaseModel {
             }
             
             // Get updated product
-            $product = $this->getProductById($productId);
+            $product = $this->getProductById($productId, true);
             
             $this->commit();
             
@@ -345,7 +349,7 @@ class Product extends DatabaseModel {
             
             // Soft delete by setting is_active to false
             $updated = $this->updateById($productId, [
-                'is_active' => false,
+                'is_active' => 0,
                 'sku' => $product['sku'] . '_deleted_' . time() // Prevent SKU conflicts
             ]);
             
@@ -486,7 +490,7 @@ class Product extends DatabaseModel {
                     LEFT JOIN categories c ON p.category_id = c.id
                     LEFT JOIN product_images pi ON p.id = pi.product_id AND pi.is_primary = 1
                     WHERE p.is_active = 1 AND p.stock_quantity > 0
-                    ORDER BY p.created_at DESC
+                    ORDER BY p.is_featured DESC, p.created_at DESC, p.id DESC
                     LIMIT ?";
             
             $products = $this->db->fetchAll($sql, [(int)$limit]);
@@ -634,11 +638,15 @@ class Product extends DatabaseModel {
     public function addProductImages($productId, $images) {
         try {
             foreach ($images as $index => $image) {
+                $primary = (int)($image['is_primary'] ?? ($index === 0));
+                if ($primary) {
+                    $this->db->executeQuery('UPDATE product_images SET is_primary=0 WHERE product_id=?', [$productId]);
+                }
                 $imageData = [
                     'product_id' => $productId,
                     'image_url' => $image['url'],
                     'alt_text' => $image['alt_text'] ?? null,
-                    'is_primary' => $image['is_primary'] ?? ($index === 0),
+                    'is_primary' => $primary,
                     'sort_order' => $image['sort_order'] ?? $index
                 ];
                 
@@ -946,6 +954,8 @@ class Product extends DatabaseModel {
      */
     private function buildOrderBy($sort) {
         $validSorts = [
+            'featured' => 'p.is_featured DESC, p.created_at DESC',
+            'popularity' => "(SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi JOIN orders o ON oi.order_id=o.id WHERE oi.product_id=p.id AND o.status IN ('confirmed','processing','shipped','delivered')) DESC",
             'name_asc' => 'p.name ASC',
             'name_desc' => 'p.name DESC',
             'price_asc' => 'p.price ASC',
@@ -1080,8 +1090,13 @@ class Product extends DatabaseModel {
         
         // Add primary image if available
         if (isset($product['primary_image'])) {
+            $url = $product['primary_image'];
+            if (str_starts_with($url, '/assets/Products/') && str_ends_with($url, '.png')) {
+                $thumb = '/assets/thumbnails/' . basename($url, '.png') . '.webp';
+                if (is_file(__DIR__ . '/../../public' . $thumb)) $url = $thumb;
+            }
             $sanitized['primary_image'] = [
-                'url' => $product['primary_image'],
+                'url' => $url,
                 'alt_text' => $product['primary_image_alt'] ?? null
             ];
         }

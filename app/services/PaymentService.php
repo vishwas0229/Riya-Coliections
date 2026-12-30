@@ -10,6 +10,7 @@
 
 require_once __DIR__ . '/../config/razorpay.php';
 require_once __DIR__ . '/../models/Database.php';
+require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../utils/Logger.php';
 require_once __DIR__ . '/../utils/Response.php';
 
@@ -29,9 +30,9 @@ class PaymentService {
     const STATUS_CANCELLED = 'cancelled';
     const STATUS_REFUNDED = 'refunded';
     
-    public function __construct() {
+    public function __construct($gateway = null) {
         $this->db = Database::getInstance();
-        $this->razorpayService = getRazorpayService();
+        $this->razorpayService = $gateway;
     }
     
     /**
@@ -41,9 +42,26 @@ class PaymentService {
         try {
             $this->db->beginTransaction();
             
-            // Validate order data
+            $order = $this->db->fetchOne(
+                'SELECT * FROM orders WHERE id=? AND user_id=? FOR UPDATE',
+                [$orderData['order_id'] ?? null, $orderData['customer_id'] ?? null]
+            );
+            if (!$order || $order['payment_method'] !== $orderData['payment_method']) {
+                throw new RuntimeException('Order not found', 404);
+            }
+            if (in_array($order['status'], ['cancelled','refunded'], true) || $order['payment_status'] === 'paid') {
+                throw new RuntimeException('Order is not payable', 409);
+            }
+            $existing = $this->getPaymentByOrderId($order['id']);
+            if ($existing) {
+                $this->db->commit();
+                return $existing;
+            }
+            $orderData['amount'] = $order['total_amount'];
+            $orderData['currency'] = $order['currency'];
+            $orderData['order_number'] = $order['order_number'];
             $this->validateOrderData($orderData);
-            
+
             $paymentMethod = $orderData['payment_method'];
             $paymentData = null;
             
@@ -75,7 +93,7 @@ class PaymentService {
             
             return $paymentData;
             
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->db->rollback();
             
             Logger::error('Failed to create payment', [
@@ -101,7 +119,7 @@ class PaymentService {
                 'customer_id' => $orderData['customer_id'] ?? ''
             ];
             
-            $razorpayOrder = $this->razorpayService->createOrder($razorpayOrderData);
+            $razorpayOrder = ($this->razorpayService ??= getRazorpayService())->createOrder($razorpayOrderData);
             
             return [
                 'order_id' => $orderData['order_id'],
@@ -145,234 +163,93 @@ class PaymentService {
     /**
      * Verify Razorpay payment
      */
-    public function verifyRazorpayPayment($paymentData) {
-        try {
-            // Validate payment data
-            $this->razorpayService->validatePaymentData($paymentData);
-            
-            // Verify signature
-            $isValid = $this->razorpayService->verifyPaymentSignature(
-                $paymentData['razorpay_order_id'],
-                $paymentData['razorpay_payment_id'],
-                $paymentData['razorpay_signature']
-            );
-            
-            if (!$isValid) {
-                throw new Exception('Invalid payment signature');
-            }
-            
-            // Get payment details from Razorpay
-            $razorpayPayment = $this->razorpayService->getPaymentDetails($paymentData['razorpay_payment_id']);
-            
-            // Update payment record
-            $updateData = [
-                'status' => self::STATUS_COMPLETED,
-                'razorpay_payment_id' => $paymentData['razorpay_payment_id'],
-                'razorpay_signature' => $paymentData['razorpay_signature'],
-                'razorpay_payment_data' => json_encode($razorpayPayment),
-                'verified_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s')
-            ];
-            
-            $this->updatePaymentByRazorpayOrderId($paymentData['razorpay_order_id'], $updateData);
-            
-            Logger::info('Razorpay payment verified successfully', [
-                'razorpay_order_id' => $paymentData['razorpay_order_id'],
-                'razorpay_payment_id' => $paymentData['razorpay_payment_id'],
-                'amount' => $razorpayPayment['amount']
-            ]);
-            
-            return [
-                'success' => true,
-                'payment_id' => $razorpayPayment['id'],
-                'amount' => $razorpayPayment['amount'],
-                'status' => $razorpayPayment['status']
-            ];
-            
-        } catch (Exception $e) {
-            Logger::error('Razorpay payment verification failed', [
-                'error' => $e->getMessage(),
-                'payment_data' => $paymentData
-            ]);
-            
-            // Update payment status to failed
-            if (isset($paymentData['razorpay_order_id'])) {
-                $this->updatePaymentByRazorpayOrderId($paymentData['razorpay_order_id'], [
-                    'status' => self::STATUS_FAILED,
-                    'failure_reason' => $e->getMessage(),
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
-            }
-            
-            throw $e;
+    public function verifyRazorpayPayment($data) {
+        $gateway = $this->razorpayService ??= getRazorpayService();
+        $gateway->validatePaymentData($data);
+        $payment = $this->db->fetchOne(
+            'SELECT p.* FROM payments p JOIN orders o ON o.id=p.order_id WHERE o.id=? AND o.user_id=?',
+            [$data['order_id'] ?? null, $data['customer_id'] ?? null]
+        );
+        if (!$payment || $payment['razorpay_order_id'] !== $data['razorpay_order_id'] ||
+            !$gateway->verifyPaymentSignature($payment['razorpay_order_id'], $data['razorpay_payment_id'], $data['razorpay_signature'])) {
+            throw new RuntimeException('Payment verification failed', 400);
         }
-    }
-    
-    /**
-     * Process COD payment confirmation
-     */
-    public function confirmCODPayment($orderId, $confirmationData = []) {
-        try {
-            $payment = $this->getPaymentByOrderId($orderId);
-            
-            if (!$payment) {
-                throw new Exception('Payment not found for order');
-            }
-            
-            if ($payment['payment_method'] !== self::METHOD_COD) {
-                throw new Exception('Invalid payment method for COD confirmation');
-            }
-            
-            if ($payment['status'] !== self::STATUS_PENDING) {
-                throw new Exception('Payment is not in pending status');
-            }
-            
-            // Update payment status
-            $updateData = [
-                'status' => self::STATUS_COMPLETED,
-                'confirmed_at' => date('Y-m-d H:i:s'),
-                'confirmation_data' => json_encode($confirmationData),
-                'updated_at' => date('Y-m-d H:i:s')
-            ];
-            
-            $this->updatePayment($payment['id'], $updateData);
-            
-            Logger::info('COD payment confirmed', [
-                'payment_id' => $payment['id'],
-                'order_id' => $orderId,
-                'amount' => $payment['amount']
-            ]);
-            
-            return [
-                'success' => true,
-                'payment_id' => $payment['id'],
-                'status' => self::STATUS_COMPLETED
-            ];
-            
-        } catch (Exception $e) {
-            Logger::error('COD payment confirmation failed', [
-                'error' => $e->getMessage(),
-                'order_id' => $orderId
-            ]);
-            throw $e;
+        $details = $gateway->getPaymentDetails($data['razorpay_payment_id']);
+        if ($details['id'] !== $data['razorpay_payment_id'] || $details['order_id'] !== $payment['razorpay_order_id']) {
+            throw new RuntimeException('Payment does not match order', 409);
         }
+        // getPaymentDetails returns rupees, signed webhook amounts are already in paise.
+        $details['amount'] = (int)round($details['amount'] * 100);
+        $this->recordCapture($details);
+        return ['success' => true, 'order' => (new Order())->getOrderById($payment['order_id'])];
     }
-    
-    /**
-     * Process webhook from Razorpay
-     */
+
     public function processWebhook($payload, $signature) {
+        $gateway = $this->razorpayService ??= getRazorpayService();
+        $event = $gateway->processWebhook($payload, $signature);
+        if ($event['event'] === 'payment.captured') {
+            $this->recordCapture($event['payload']['payment']['entity'] ?? []);
+        }
+        // A failed attempt must not reverse a successful retry.
+        return ['success' => true, 'event_type' => $event['event']];
+    }
+
+    private function recordCapture(array $details) {
+        if (($details['status'] ?? null) !== 'captured' || empty($details['captured']) || empty($details['id'])) {
+            throw new RuntimeException('Awaiting payment capture', 409);
+        }
+        $this->db->beginTransaction();
         try {
-            $event = $this->razorpayService->processWebhook($payload, $signature);
-            
-            $eventType = $event['event'];
-            $paymentEntity = $event['payload']['payment']['entity'] ?? null;
-            
-            if (!$paymentEntity) {
-                throw new Exception('Invalid webhook payload: missing payment entity');
+            $row = $this->db->fetchOne(
+                "SELECT p.id,p.order_id,p.razorpay_payment_id,p.status,p.amount,p.currency,
+                        o.total_amount,o.currency AS order_currency,o.status AS order_status
+                 FROM payments p JOIN orders o ON o.id=p.order_id
+                 WHERE p.razorpay_order_id=? AND p.payment_method='razorpay' FOR UPDATE",
+                [$details['order_id'] ?? null]
+            );
+            if (!$row || $row['currency'] !== $row['order_currency'] || $row['currency'] !== ($details['currency'] ?? null)
+                || $row['amount'] !== $row['total_amount'] || (int)round($row['amount'] * 100) !== ($details['amount'] ?? null)
+                || in_array($row['order_status'], ['cancelled','refunded'], true)) {
+                throw new RuntimeException('Payment does not match order', 409);
             }
-            
-            Logger::info('Processing Razorpay webhook', [
-                'event_type' => $eventType,
-                'payment_id' => $paymentEntity['id'],
-                'order_id' => $paymentEntity['order_id']
-            ]);
-            
-            switch ($eventType) {
-                case 'payment.captured':
-                    $this->handlePaymentCaptured($paymentEntity);
-                    break;
-                    
-                case 'payment.failed':
-                    $this->handlePaymentFailed($paymentEntity);
-                    break;
-                    
-                case 'payment.authorized':
-                    $this->handlePaymentAuthorized($paymentEntity);
-                    break;
-                    
-                default:
-                    Logger::info('Unhandled webhook event type', ['event_type' => $eventType]);
+            if ($row['status'] === 'completed') {
+                if ($row['razorpay_payment_id'] !== $details['id']) {
+                    throw new RuntimeException('Order already paid', 409);
+                }
+            } else {
+                $this->db->executeQuery(
+                    "UPDATE payments SET status='completed', razorpay_payment_id=?, verified_at=NOW(), captured_at=NOW() WHERE id=?",
+                    [$details['id'], $row['id']]
+                );
+                $this->db->executeQuery(
+                    "UPDATE orders SET payment_status='paid',status='confirmed' WHERE id=?", [$row['order_id']]
+                );
+                $this->db->executeQuery(
+                    "INSERT INTO order_status_history(order_id,status,notes) VALUES (?, 'confirmed','Payment captured')",
+                    [$row['order_id']]
+                );
+                (new Order())->removePurchasedItems($row['order_id']);
             }
-            
-            return ['success' => true, 'event_type' => $eventType];
-            
-        } catch (Exception $e) {
-            Logger::error('Webhook processing failed', [
-                'error' => $e->getMessage(),
-                'payload_length' => strlen($payload)
-            ]);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
             throw $e;
         }
     }
-    
-    /**
-     * Handle payment captured webhook
-     */
-    private function handlePaymentCaptured($paymentEntity) {
-        $updateData = [
-            'status' => self::STATUS_COMPLETED,
-            'razorpay_payment_id' => $paymentEntity['id'],
-            'razorpay_payment_data' => json_encode($paymentEntity),
-            'captured_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s')
-        ];
-        
-        $this->updatePaymentByRazorpayOrderId($paymentEntity['order_id'], $updateData);
-        
-        Logger::info('Payment captured via webhook', [
-            'payment_id' => $paymentEntity['id'],
-            'order_id' => $paymentEntity['order_id'],
-            'amount' => $paymentEntity['amount']
-        ]);
+
+    public function confirmCODPayment($orderId, $confirmationData = []) {
+        $result = $this->db->executeQuery(
+            "UPDATE payments p JOIN orders o ON p.order_id=o.id
+             SET p.status='completed', p.confirmed_at=NOW(), o.payment_status='paid'
+             WHERE p.order_id=? AND p.payment_method='cod' AND p.status='pending' AND o.status='delivered'",
+            [$orderId]
+        );
+        if (!$result->rowCount()) {
+            throw new RuntimeException('Expected a delivered, unpaid COD order', 409);
+        }
+        return ['success'=>true, 'payment_id'=>$this->getPaymentByOrderId($orderId)['id'], 'status'=>'completed'];
     }
-    
-    /**
-     * Handle payment failed webhook
-     */
-    private function handlePaymentFailed($paymentEntity) {
-        $updateData = [
-            'status' => self::STATUS_FAILED,
-            'razorpay_payment_id' => $paymentEntity['id'],
-            'razorpay_payment_data' => json_encode($paymentEntity),
-            'failure_reason' => $paymentEntity['error_description'] ?? 'Payment failed',
-            'failed_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s')
-        ];
-        
-        $this->updatePaymentByRazorpayOrderId($paymentEntity['order_id'], $updateData);
-        
-        Logger::warning('Payment failed via webhook', [
-            'payment_id' => $paymentEntity['id'],
-            'order_id' => $paymentEntity['order_id'],
-            'error' => $paymentEntity['error_description'] ?? 'Unknown error'
-        ]);
-    }
-    
-    /**
-     * Handle payment authorized webhook
-     */
-    private function handlePaymentAuthorized($paymentEntity) {
-        $updateData = [
-            'status' => self::STATUS_PROCESSING,
-            'razorpay_payment_id' => $paymentEntity['id'],
-            'razorpay_payment_data' => json_encode($paymentEntity),
-            'authorized_at' => date('Y-m-d H:i:s'),
-            'updated_at' => date('Y-m-d H:i:s')
-        ];
-        
-        $this->updatePaymentByRazorpayOrderId($paymentEntity['order_id'], $updateData);
-        
-        Logger::info('Payment authorized via webhook', [
-            'payment_id' => $paymentEntity['id'],
-            'order_id' => $paymentEntity['order_id'],
-            'amount' => $paymentEntity['amount']
-        ]);
-    }
-    
-    /**
-     * Get payment by order ID
-     */
+
     public function getPaymentByOrderId($orderId) {
         $sql = "SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC LIMIT 1";
         $stmt = $this->db->executeQuery($sql, [$orderId]);
@@ -544,7 +421,7 @@ class PaymentService {
      * Generate Razorpay payment options for frontend
      */
     private function generateRazorpayOptions($orderData, $razorpayOrder) {
-        return $this->razorpayService->generatePaymentOptions([
+        return ($this->razorpayService ??= getRazorpayService())->generatePaymentOptions([
             'amount' => $orderData['amount'],
             'currency' => $orderData['currency'] ?? 'INR',
             'razorpay_order_id' => $razorpayOrder['id'],
@@ -600,18 +477,14 @@ class PaymentService {
             self::METHOD_RAZORPAY => [
                 'name' => 'Online Payment',
                 'description' => 'Pay securely using Credit/Debit Card, Net Banking, UPI, or Wallet',
-                'enabled' => true,
-                'methods' => $this->razorpayService->getSupportedMethods()
+                'enabled' => (bool)(env('RAZORPAY_KEY_ID') && env('RAZORPAY_KEY_SECRET')),
+                'methods' => RazorpayConfig::getConfig()['supported_methods']
             ],
             self::METHOD_COD => [
                 'name' => 'Cash on Delivery',
                 'description' => 'Pay when your order is delivered',
                 'enabled' => env('COD_ENABLED', true),
-                'charges' => [
-                    'percent' => env('COD_CHARGE_PERCENT', 2),
-                    'min' => env('COD_CHARGE_MIN', 20),
-                    'max' => env('COD_CHARGE_MAX', 100)
-                ]
+                'charges' => ['percent' => 0, 'min' => 0, 'max' => 0]
             ]
         ];
     }

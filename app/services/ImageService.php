@@ -22,7 +22,7 @@ class ImageService {
      * Constructor
      */
     public function __construct() {
-        $this->uploadPath = __DIR__ . '/../uploads/products/';
+        $this->uploadPath = dirname(__DIR__, 2) . '/public/uploads/products/';
         $this->allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
         $this->maxFileSize = 5 * 1024 * 1024; // 5MB
         $this->imageQuality = 85;
@@ -58,7 +58,10 @@ class ImageService {
             
             // Generate unique filename
             $originalName = $fileInfo['name'];
-            $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+            $extension = match (mime_content_type($fileInfo['tmp_name'])) {
+                'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
+                default => throw new InvalidArgumentException('Unsupported image type', 422)
+            };
             $filename = $this->generateFilename($productId, $extension);
             
             // Create product directory
@@ -77,12 +80,10 @@ class ImageService {
             $processedImages = $this->processImage($originalPath, $productDir, $filename);
             
             // Generate URLs
-            $baseUrl = $this->getBaseUrl();
             $imageUrls = [];
             
             foreach ($processedImages as $size => $path) {
-                $relativePath = str_replace(__DIR__ . '/../', '', $path);
-                $imageUrls[$size] = $baseUrl . '/' . $relativePath;
+                $imageUrls[$size] = '/uploads/products/' . $productId . '/' . basename($path);
             }
             
             Logger::info('Product image uploaded successfully', [
@@ -400,19 +401,6 @@ class ImageService {
         $timestamp = time();
         $random = mt_rand(1000, 9999);
         return "product_{$productId}_{$timestamp}_{$random}.{$extension}";
-    }
-    
-    /**
-     * Get base URL for image URLs
-     * 
-     * @return string Base URL
-     */
-    private function getBaseUrl() {
-        $protocol = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $scriptName = dirname($_SERVER['SCRIPT_NAME']);
-        
-        return $protocol . '://' . $host . $scriptName;
     }
     
     /**

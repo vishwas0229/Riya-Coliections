@@ -94,7 +94,8 @@ class Address extends DatabaseModel {
             
             // Set default values
             $addressData['country'] = $addressData['country'] ?? 'India';
-            $addressData['is_default'] = $addressData['is_default'] ?? false;
+            $addressData['is_saved'] = (int)($addressData['is_saved'] ?? true);
+            $addressData['is_default'] = $addressData['is_saved'] && !empty($addressData['is_default']);
             
             // Handle default address logic
             if ($addressData['is_default']) {
@@ -165,7 +166,7 @@ class Address extends DatabaseModel {
      */
     public function getAddressesByUser($userId, $filters = []) {
         try {
-            $conditions = ['user_id' => $userId];
+            $conditions = ['user_id' => $userId, 'is_saved' => 1];
             
             // Add type filter
             if (!empty($filters['type'])) {
@@ -235,7 +236,7 @@ class Address extends DatabaseModel {
             $this->beginTransaction();
             
             // Get existing address
-            $existingAddress = $this->find($addressId);
+            $existingAddress = $this->db->fetchOne('SELECT * FROM addresses WHERE id=? AND is_saved=1 FOR UPDATE', [$addressId]);
             if (!$existingAddress) {
                 throw new Exception('Address not found', 404);
             }
@@ -253,8 +254,17 @@ class Address extends DatabaseModel {
             // Format address data
             $formattedData = $this->formatAddressData($addressData);
             
-            // Update address
-            $updated = $this->updateById($addressId, $formattedData);
+            // Keep the address referenced by existing orders unchanged.
+            $formattedData['is_saved'] = 1;
+            $formattedData['user_id'] = $existingAddress['user_id'];
+            $deliveryFields = array_diff_key($formattedData, ['is_default'=>true, 'is_saved'=>true]);
+            if (array_diff_assoc($deliveryFields, $existingAddress) && $this->isAddressInUse($addressId)) {
+                $this->updateById($addressId, ['is_saved'=>0, 'is_default'=>0]);
+                $addressId = $this->insert($formattedData);
+                $updated = (bool)$addressId;
+            } else {
+                $updated = $this->updateById($addressId, $formattedData);
+            }
             
             if (!$updated) {
                 throw new Exception('Failed to update address', 500);
@@ -295,7 +305,7 @@ class Address extends DatabaseModel {
             $this->beginTransaction();
             
             // Get existing address
-            $existingAddress = $this->find($addressId);
+            $existingAddress = $this->db->fetchOne('SELECT * FROM addresses WHERE id=? AND is_saved=1 FOR UPDATE', [$addressId]);
             if (!$existingAddress) {
                 throw new Exception('Address not found', 404);
             }
@@ -305,13 +315,9 @@ class Address extends DatabaseModel {
                 throw new Exception('Unauthorized to delete this address', 403);
             }
             
-            // Check if address is being used in orders
-            if ($this->isAddressInUse($addressId)) {
-                throw new Exception('Cannot delete address that is used in orders', 400);
-            }
-            
-            // Delete address
-            $deleted = $this->deleteById($addressId);
+            $deleted = $this->isAddressInUse($addressId)
+                ? $this->updateById($addressId, ['is_saved'=>0, 'is_default'=>0])
+                : $this->deleteById($addressId);
             
             if (!$deleted) {
                 throw new Exception('Failed to delete address', 500);
@@ -350,7 +356,7 @@ class Address extends DatabaseModel {
             $this->beginTransaction();
             
             // Get existing address
-            $existingAddress = $this->find($addressId);
+            $existingAddress = $this->db->fetchOne('SELECT * FROM addresses WHERE id=? AND is_saved=1 FOR UPDATE', [$addressId]);
             if (!$existingAddress) {
                 throw new Exception('Address not found', 404);
             }
@@ -606,7 +612,7 @@ class Address extends DatabaseModel {
         $allowedFields = [
             'user_id', 'type', 'first_name', 'last_name', 'address_line1', 
             'address_line2', 'city', 'state', 'postal_code', 'country', 
-            'phone', 'is_default'
+            'phone', 'is_default', 'is_saved'
         ];
         
         foreach ($allowedFields as $field) {
@@ -680,6 +686,7 @@ class Address extends DatabaseModel {
             'country' => $address['country'],
             'phone' => $address['phone'],
             'is_default' => (bool)$address['is_default'],
+            'is_saved' => (bool)$address['is_saved'],
             'formatted_address' => $this->getFormattedAddress($address),
             'created_at' => $address['created_at'],
             'updated_at' => $address['updated_at']

@@ -38,7 +38,7 @@ class AuthController {
             // Register user
             $result = $this->authService->register($input);
             
-            Response::success('User registered successfully', $result);
+            Response::success('User registered successfully', $result, 201);
             
         } catch (Exception $e) {
             $statusCode = $e->getCode() ?: 500;

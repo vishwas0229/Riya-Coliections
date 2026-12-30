@@ -471,17 +471,8 @@ class RiyaCollections {
     setTimeout(() => {
       const currentPath = window.location.pathname;
       const redirectUrl = encodeURIComponent(window.location.href);
-      window.location.href = `pages/login.html?redirect=${redirectUrl}`;
+      window.location.href = `/pages/login.html?redirect=${redirectUrl}`;
     }, 2000);
-  }
-    const token = CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.AUTH_TOKEN);
-    const userData = CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA);
-    
-    if (token && userData) {
-      this.updateAuthenticatedUI(userData);
-    } else {
-      this.updateUnauthenticatedUI();
-    }
   }
 
   /**
@@ -491,13 +482,13 @@ class RiyaCollections {
     const userMenu = DOMUtils.getElement('.nav__user-menu');
     if (userMenu) {
       userMenu.innerHTML = `
-        <a href="pages/profile.html" class="nav__user-link">
+        <a href="/pages/profile.html" class="nav__user-link">
           <i class="ri-user-line"></i> ${userData.firstName}
         </a>
-        <a href="pages/orders.html" class="nav__user-link">
+        <a href="/pages/profile.html#orders" class="nav__user-link">
           <i class="ri-file-list-line"></i> My Orders
         </a>
-        <a href="pages/wishlist.html" class="nav__user-link">
+        <a href="/pages/wishlist.html" class="nav__user-link">
           <i class="ri-heart-line"></i> Wishlist
         </a>
         <a href="#" class="nav__user-link" id="logout-btn">
@@ -523,10 +514,10 @@ class RiyaCollections {
     const userMenu = DOMUtils.getElement('.nav__user-menu');
     if (userMenu) {
       userMenu.innerHTML = `
-        <a href="pages/login.html" class="nav__user-link">
+        <a href="/pages/login.html" class="nav__user-link">
           <i class="ri-login-line"></i> Login
         </a>
-        <a href="pages/register.html" class="nav__user-link">
+        <a href="/pages/register.html" class="nav__user-link">
           <i class="ri-user-add-line"></i> Register
         </a>
       `;

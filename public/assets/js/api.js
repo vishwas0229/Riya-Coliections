@@ -180,7 +180,7 @@ class ApiClient {
    * @returns {boolean} Should retry
    */
   shouldRetry(error, options) {
-    if (options.noRetry) return false;
+    if (options.noRetry || options.method !== 'GET') return false;
     
     // Don't retry authentication errors
     if (error.status === 401 || error.status === 403) return false;
@@ -245,7 +245,7 @@ class ApiClient {
    * @returns {Promise<Object>} Response data
    */
   async get(endpoint, params = {}, options = {}) {
-    const url = new URL(`${this.baseURL}${endpoint}`);
+    const url = new URL(endpoint, window.location.origin);
     
     // Add query parameters
     Object.keys(params).forEach(key => {
@@ -342,6 +342,38 @@ class ApiClient {
 // Create API client instance
 const api = new ApiClient();
 
+// Keep the PHP response envelope intact and adapt only fields used by the views.
+function viewFields(record) {
+  const result = { ...record };
+  for (const [key, value] of Object.entries(record)) {
+    result[key.replace(/_([a-z])/g, (_, c) => c.toUpperCase())] = value;
+  }
+  return result;
+}
+
+function productView(row) {
+  const product = viewFields(row);
+  product.images = (row.images || []).map(image => ({...viewFields(image), url: image.image_url || image.url}));
+  product.primaryImage = row.primary_image?.url || product.images[0]?.url || APP_CONFIG.IMAGES.PLACEHOLDER;
+  product.category = row.category_id ? {id: row.category_id, name: row.category_name} : null;
+  return product;
+}
+
+function productList(response) {
+  const products = response.data.map(productView);
+  const pagination = viewFields(response.pagination || {current_page:1, total_pages:1, total:products.length});
+  pagination.totalItems = pagination.total;
+  pagination.itemsPerPage = pagination.perPage ?? products.length;
+  pagination.hasPrevPage = pagination.currentPage > 1;
+  pagination.hasNextPage = pagination.currentPage < pagination.totalPages;
+  return {...response, data: {products, pagination, brands: [...new Set(products.map(p=>p.brand).filter(Boolean))]}};
+}
+
+function accountResponse(response) {
+  if (response.data.user) response.data.user = viewFields(response.data.user);
+  return response;
+}
+
 // API Service Functions
 const ApiService = {
   // Products API
@@ -352,7 +384,17 @@ const ApiService = {
      * @returns {Promise<Object>} Products data
      */
     async getAll(filters = {}) {
-      return api.get(API_CONFIG.ENDPOINTS.PRODUCTS, filters);
+      const {category, limit, minPrice, maxPrice, inStock, outOfStock, brands, ...params} = filters;
+      const result = await api.get(API_CONFIG.ENDPOINTS.PRODUCTS, {
+        ...params, sort:params.sort === 'newest' ? 'created_desc' : params.sort?.replace('-', '_'),
+        category_id:category ?? params.category_id, per_page:limit ?? params.per_page,
+        min_price:minPrice, max_price:maxPrice, in_stock:inStock, out_of_stock:outOfStock, brand:brands
+      });
+      return productList(result);
+    },
+
+    async featured() {
+      return productList(await api.get('/products/featured'));
     },
 
     /**
@@ -363,7 +405,8 @@ const ApiService = {
      */
     async getById(id, options = {}) {
       const endpoint = API_CONFIG.ENDPOINTS.PRODUCT_DETAIL.replace(':id', id);
-      return api.get(endpoint, options);
+      const response = await api.get(endpoint, options);
+      return {...response, data:{product:productView(response.data)}};
     },
 
     /**
@@ -383,7 +426,7 @@ const ApiService = {
      * @returns {Promise<Object>} Search results
      */
     async search(query, filters = {}) {
-      return api.get(API_CONFIG.ENDPOINTS.PRODUCTS, {
+      return ApiService.products.getAll({
         search: query,
         ...filters
       });
@@ -397,7 +440,8 @@ const ApiService = {
      * @returns {Promise<Object>} Categories data
      */
     async getAll() {
-      return api.get(API_CONFIG.ENDPOINTS.CATEGORIES);
+      const res = await api.get(API_CONFIG.ENDPOINTS.CATEGORIES);
+      return {...res, data: {categories:res.data.map(viewFields)}};
     }
   },
 
@@ -411,8 +455,8 @@ const ApiService = {
     async login(credentials) {
       const response = await api.post(API_CONFIG.ENDPOINTS.AUTH.LOGIN, credentials);
       
-      if (response.success && response.data.token) {
-        api.setAuthToken(response.data.token);
+      if (response.success && response.data.tokens?.access_token) {
+        api.setAuthToken(response.data.tokens?.access_token);
         CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA, response.data.user);
       }
       
@@ -428,8 +472,8 @@ const ApiService = {
       const response = await api.post(API_CONFIG.ENDPOINTS.AUTH.ADMIN_LOGIN, credentials);
       
       if (response.success && response.data.tokens) {
-        api.setAuthToken(response.data.tokens.accessToken);
-        CONFIG_UTILS.setStorageItem('admin_user_data', response.data.admin);
+        api.setAuthToken(response.data.tokens.access_token);
+        CONFIG_UTILS.setStorageItem('admin_user_data', response.data.user);
       }
       
       return response;
@@ -443,8 +487,8 @@ const ApiService = {
     async register(userData) {
       const response = await api.post(API_CONFIG.ENDPOINTS.AUTH.REGISTER, userData);
       
-      if (response.success && response.data.token) {
-        api.setAuthToken(response.data.token);
+      if (response.success && response.data.tokens?.access_token) {
+        api.setAuthToken(response.data.tokens?.access_token);
         CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA, response.data.user);
       }
       
@@ -457,11 +501,12 @@ const ApiService = {
      */
     async logout() {
       try {
-        const response = await api.post(API_CONFIG.ENDPOINTS.AUTH.LOGOUT);
+        const response = await api.post(API_CONFIG.ENDPOINTS.AUTH.LOGOUT, {refresh_token:CONFIG_UTILS.getStorageItem('refresh_token')});
         return response;
       } finally {
         // Clear local data regardless of API response
         api.removeAuthToken();
+        CONFIG_UTILS.removeStorageItem("refresh_token");
         CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA);
         CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA);
       }
@@ -472,7 +517,7 @@ const ApiService = {
      * @returns {Promise<Object>} Profile data
      */
     async getProfile() {
-      return api.get(API_CONFIG.ENDPOINTS.AUTH.PROFILE);
+      return accountResponse(await api.get(API_CONFIG.ENDPOINTS.AUTH.PROFILE));
     },
 
     /**
@@ -481,7 +526,10 @@ const ApiService = {
      * @returns {Promise<Object>} Update response
      */
     async updateProfile(profileData) {
-      const response = await api.put(API_CONFIG.ENDPOINTS.AUTH.PROFILE, profileData);
+      const response = accountResponse(await api.put(API_CONFIG.ENDPOINTS.AUTH.PROFILE, {
+        first_name:profileData.firstName ?? profileData.first_name,
+        last_name:profileData.lastName ?? profileData.last_name, phone:profileData.phone
+      }));
       
       if (response.success && response.data.user) {
         CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA, response.data.user);
@@ -723,7 +771,8 @@ const ApiService = {
      * @returns {Promise<Object>} Orders data
      */
     async getAll(filters = {}) {
-      return api.get(API_CONFIG.ENDPOINTS.ORDERS.LIST, filters);
+      const {limit, ...params} = filters;
+      return api.get(API_CONFIG.ENDPOINTS.ORDERS.LIST, {...params, per_page:limit ?? params.per_page});
     },
 
     /**
@@ -744,7 +793,9 @@ const ApiService = {
      * @returns {Promise<Object>} Addresses data
      */
     async getAll() {
-      return api.get(API_CONFIG.ENDPOINTS.ADDRESSES.LIST);
+      const response = await api.get(API_CONFIG.ENDPOINTS.ADDRESSES.LIST);
+      response.data.addresses = response.data.addresses.map(viewFields);
+      return response;
     },
 
     /**
@@ -753,7 +804,9 @@ const ApiService = {
      * @returns {Promise<Object>} Address response
      */
     async create(addressData) {
-      return api.post(API_CONFIG.ENDPOINTS.ADDRESSES.CREATE, addressData);
+      const response = await api.post(API_CONFIG.ENDPOINTS.ADDRESSES.CREATE, addressData);
+      response.data.address = viewFields(response.data.address);
+      return response;
     },
 
     /**
@@ -821,4 +874,39 @@ window.isAuthenticated = () => {
 // Helper function to get current user data
 window.getCurrentUser = () => {
   return CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA);
+};
+
+// Browser-local product IDs only. Switching accounts switches the list.
+const Wishlist = {
+  key() {
+    const id = getCurrentUser()?.id;
+    return isAuthenticated() && id ? 'riya_wishlist_' + id : null;
+  },
+  ids() {
+    try {
+      const ids = this.key() && JSON.parse(localStorage.getItem(this.key()));
+      return Array.isArray(ids) ? ids.filter(Number.isSafeInteger) : [];
+    } catch { return []; }
+  },
+  renderButton(id, button) {
+    const active = this.ids().includes(Number(id));
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', active ? 'Remove from wishlist' : 'Save to wishlist');
+    const icon = button.querySelector('i');
+    if (icon) icon.className = active ? 'ri-heart-fill' : 'ri-heart-line';
+  },
+  toggle(id, button) {
+    if (!this.key()) return window.NotificationManager.show('Sign in to save products', 'warning');
+    const ids = this.ids();
+    const number = Number(id);
+    const remove = ids.includes(number);
+    try {
+      localStorage.setItem(this.key(), JSON.stringify(remove ? ids.filter(x => x !== number) : [...ids,number]));
+      this.renderButton(id, button);
+      window.NotificationManager.show(remove ? 'Removed from wishlist' : 'Saved in this browser', 'success');
+    } catch {
+      window.NotificationManager.show('Could not save wishlist in this browser', 'error');
+    }
+  }
 };

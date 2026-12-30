@@ -6,11 +6,11 @@
     <title>Admin Dashboard - Riya Collections</title>
     
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="../assets/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
     
     <!-- CSS -->
-    <link rel="stylesheet" href="../src/css/main.css">
-    <link rel="stylesheet" href="../src/css/admin.css">
+    <link rel="stylesheet" href="../assets/css/main.css">
+    <link rel="stylesheet" href="../assets/css/admin.css">
     
     <!-- Icons -->
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
@@ -323,7 +323,7 @@
             </section>
 
             <!-- Other sections will be loaded dynamically -->
-            <section class="admin-section" id="ordersSection" style="display: none;">
+            <section class="admin-section" id="ordersSection">
                 <!-- Orders Management Header -->
                 <div class="admin-section-header">
                     <div class="admin-section-title">
@@ -423,10 +423,9 @@
                                 <label for="statusFilter" class="filter-label">Status</label>
                                 <select id="statusFilter" class="form-select">
                                     <option value="">All Status</option>
-                                    <option value="placed">Placed</option>
+                                    <option value="pending">Pending</option><option value="confirmed">Confirmed</option>
                                     <option value="processing">Processing</option>
                                     <option value="shipped">Shipped</option>
-                                    <option value="out_for_delivery">Out for Delivery</option>
                                     <option value="delivered">Delivered</option>
                                     <option value="cancelled">Cancelled</option>
                                 </select>
@@ -563,7 +562,7 @@
                 </div>
             </section>
 
-            <section class="admin-section" id="productsSection" style="display: none;">
+            <section class="admin-section" id="productsSection">
                 <!-- Products Management Header -->
                 <div class="admin-section-header">
                     <div class="admin-section-title">
@@ -614,8 +613,8 @@
                             </div>
                             
                             <div class="filter-group">
-                                <label for="statusFilter" class="filter-label">Status</label>
-                                <select id="statusFilter" class="form-select">
+                                <label for="productStatusFilter" class="filter-label">Status</label>
+                                <select id="productStatusFilter" class="form-select">
                                     <option value="">All Status</option>
                                     <option value="active">Active</option>
                                     <option value="inactive">Inactive</option>
@@ -669,7 +668,7 @@
                             </span>
                             <span class="stat-item">
                                 <span class="stat-label">Low Stock:</span>
-                                <span class="stat-value" id="lowStockCount">0</span>
+                                <span class="stat-value" id="productLowStockCount">0</span>
                             </span>
                         </div>
                     </div>
@@ -719,7 +718,7 @@
                 </div>
             </section>
 
-            <section class="admin-section" id="customersSection" style="display: none;">
+            <section class="admin-section" id="customersSection">
                 <div class="admin-section-header">
                     <h2>Customers Management</h2>
                     <p>View and manage customer accounts</p>
@@ -731,7 +730,7 @@
                 </div>
             </section>
 
-            <section class="admin-section" id="analyticsSection" style="display: none;">
+            <section class="admin-section" id="analyticsSection">
                 <div class="admin-section-header">
                     <h2>Analytics & Reports</h2>
                     <p>View detailed analytics and generate reports</p>
@@ -743,7 +742,7 @@
                 </div>
             </section>
 
-            <section class="admin-section" id="inventorySection" style="display: none;">
+            <section class="admin-section" id="inventorySection">
                 <div class="admin-section-header">
                     <h2>Inventory Management</h2>
                     <p>Track and manage product inventory</p>
@@ -755,7 +754,7 @@
                 </div>
             </section>
 
-            <section class="admin-section" id="settingsSection" style="display: none;">
+            <section class="admin-section" id="settingsSection">
                 <div class="admin-section-header">
                     <h2>System Settings</h2>
                     <p>Configure system settings and preferences</p>
@@ -942,10 +941,9 @@
                         <label for="orderStatusSelect" class="form-label">New Status *</label>
                         <select id="orderStatusSelect" name="status" class="form-select" required>
                             <option value="">Select Status</option>
-                            <option value="placed">Placed</option>
+                            <option value="pending">Pending</option><option value="confirmed">Confirmed</option>
                             <option value="processing">Processing</option>
                             <option value="shipped">Shipped</option>
-                            <option value="out_for_delivery">Out for Delivery</option>
                             <option value="delivered">Delivered</option>
                             <option value="cancelled">Cancelled</option>
                         </select>
@@ -998,10 +996,9 @@
                         <label for="bulkStatusSelect" class="form-label">New Status *</label>
                         <select id="bulkStatusSelect" name="status" class="form-select" required>
                             <option value="">Select Status</option>
-                            <option value="placed">Placed</option>
+                            <option value="pending">Pending</option><option value="confirmed">Confirmed</option>
                             <option value="processing">Processing</option>
                             <option value="shipped">Shipped</option>
-                            <option value="out_for_delivery">Out for Delivery</option>
                             <option value="delivered">Delivered</option>
                             <option value="cancelled">Cancelled</option>
                         </select>
@@ -1029,12 +1026,12 @@
     </div>
 
     <!-- Scripts -->
-    <script src="../src/js/config.js"></script>
-    <script src="../src/js/utils.js"></script>
-    <script src="../src/js/api.js"></script>
-    <script src="../src/js/components/notifications.js"></script>
-    <script src="../src/js/admin-dashboard.js"></script>
-    <script src="../src/js/admin-products.js"></script>
-    <script src="../src/js/admin-orders.js"></script>
+    <script src="../assets/js/config.js"></script>
+    <script src="../assets/js/utils.js"></script>
+    <script src="../assets/js/api.js"></script>
+    <script src="../assets/js/components/notifications.js"></script>
+    <script src="../assets/js/admin-dashboard.js"></script>
+    <script src="../assets/js/admin-products.js"></script>
+    <script src="../assets/js/admin-orders.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
     
     <!-- Preload critical resources -->
     <link rel="preload" href="assets/css/main.css" as="style">
-    <link rel="preload" href="assets/hero-img.jpeg" as="image">
+    <link rel="preload" href="assets/hero-img-optimized.jpg" as="image">
     
     <!-- Stylesheets -->
     <link rel="stylesheet" href="assets/css/main.css">
@@ -44,10 +44,10 @@
                         <a href="pages/products.html" class="nav__link" role="menuitem">Products</a>
                     </li>
                     <li class="nav__item" role="none">
-                        <a href="pages/about.html" class="nav__link" role="menuitem">About</a>
+                        <a href="pages/help.html#about" class="nav__link" role="menuitem">About</a>
                     </li>
                     <li class="nav__item" role="none">
-                        <a href="pages/contact.html" class="nav__link" role="menuitem">Contact</a>
+                        <a href="pages/help.html#faq" class="nav__link" role="menuitem">Help</a>
                     </li>
                 </ul>
                 
@@ -74,7 +74,7 @@
                         <a href="pages/login.html" class="nav__user-link" role="menuitem">Login</a>
                         <a href="pages/register.html" class="nav__user-link" role="menuitem">Register</a>
                         <a href="pages/profile.html" class="nav__user-link" role="menuitem">Profile</a>
-                        <a href="pages/orders.html" class="nav__user-link" role="menuitem">Orders</a>
+                        <a href="pages/profile.html#orders" class="nav__user-link" role="menuitem">Orders</a>
                     </div>
                 </div>
                 
@@ -150,7 +150,7 @@
                     
                     <div class="hero__image">
                         <div class="hero__image-container">
-                            <img src="assets/hero-img.jpeg" alt="Collection of premium beauty products including makeup, skincare, and cosmetics arranged elegantly" class="hero__img">
+                            <img src="assets/hero-img-optimized.jpg" alt="Collection of premium beauty products including makeup, skincare, and cosmetics arranged elegantly" class="hero__img">
                             <div class="hero__image-decoration" aria-hidden="true"></div>
                         </div>
                         
@@ -408,18 +408,6 @@
                             Discover, shop, and enhance your natural beauty with our curated collection.
                         </p>
                         <div class="footer__social">
-                            <a href="#" class="footer__social-link" aria-label="Facebook">
-                                <i class="ri-facebook-fill"></i>
-                            </a>
-                            <a href="#" class="footer__social-link" aria-label="Instagram">
-                                <i class="ri-instagram-line"></i>
-                            </a>
-                            <a href="#" class="footer__social-link" aria-label="Twitter">
-                                <i class="ri-twitter-fill"></i>
-                            </a>
-                            <a href="#" class="footer__social-link" aria-label="YouTube">
-                                <i class="ri-youtube-fill"></i>
-                            </a>
                         </div>
                     </div>
                     
@@ -437,11 +425,8 @@
                     <div class="footer__section">
                         <h4 class="footer__section-title">Customer Service</h4>
                         <ul class="footer__links">
-                            <li><a href="pages/contact.html" class="footer__link">Contact Us</a></li>
-                            <li><a href="pages/shipping.html" class="footer__link">Shipping Info</a></li>
-                            <li><a href="pages/returns.html" class="footer__link">Returns & Exchanges</a></li>
-                            <li><a href="pages/faq.html" class="footer__link">FAQ</a></li>
-                            <li><a href="pages/size-guide.html" class="footer__link">Size Guide</a></li>
+                            <li><a href="pages/help.html#shipping" class="footer__link">Shipping Info</a></li>
+                            <li><a href="pages/help.html#faq" class="footer__link">FAQ</a></li>
                         </ul>
                     </div>
                     
@@ -451,7 +436,7 @@
                             <li><a href="pages/login.html" class="footer__link">Login</a></li>
                             <li><a href="pages/register.html" class="footer__link">Register</a></li>
                             <li><a href="pages/profile.html" class="footer__link">My Account</a></li>
-                            <li><a href="pages/orders.html" class="footer__link">Order History</a></li>
+                            <li><a href="pages/profile.html#orders" class="footer__link">Order History</a></li>
                             <li><a href="pages/wishlist.html" class="footer__link">Wishlist</a></li>
                         </ul>
                     </div>
@@ -463,9 +448,6 @@
                             &copy; 2024 Riya Collections. All rights reserved.
                         </p>
                         <div class="footer__legal">
-                            <a href="pages/privacy.html" class="footer__legal-link">Privacy Policy</a>
-                            <a href="pages/terms.html" class="footer__legal-link">Terms of Service</a>
-                            <a href="pages/cookies.html" class="footer__legal-link">Cookie Policy</a>
                         </div>
                     </div>
                 </div>
@@ -487,6 +469,12 @@
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
     
     <!-- Simple Home Script (No API dependency) -->
-    <script src="assets/js/home-simple.js"></script>
+    <script src="assets/js/config.js"></script>
+    <script src="assets/js/utils.js"></script>
+    <script src="assets/js/api.js"></script>
+    <script src="assets/js/components/notifications.js"></script>
+    <script src="assets/js/components/navigation.js"></script>
+    <script src="assets/js/home.js"></script>
+    <script src="assets/js/main.js"></script>
 </body>
 </html>

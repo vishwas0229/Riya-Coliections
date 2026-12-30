@@ -55,6 +55,11 @@ class ProductController {
         try {
             // Extract query parameters
             $filters = $this->extractFilters();
+            if ($this->request['path'] === '/api/admin/products' && AuthMiddleware::isAdmin()) {
+                $filters['admin'] = true;
+                $filters['status'] = $this->request['query']['status'] ?? '';
+                $filters['low_stock'] = !empty($this->request['query']['low_stock']);
+            }
             $page = (int)($this->request['query']['page'] ?? 1);
             $perPage = min((int)($this->request['query']['per_page'] ?? 20), 100); // Max 100 per page
             
@@ -511,7 +516,7 @@ class ProductController {
             }
             
             // Check if product exists
-            $product = $this->productModel->getProductById((int)$id);
+            $product = $this->productModel->getProductById((int)$id, true);
             if (!$product) {
                 Response::notFound('Product not found');
                 return;
@@ -537,7 +542,8 @@ class ProductController {
                             'name' => $files['name'][$i],
                             'type' => $files['type'][$i],
                             'tmp_name' => $files['tmp_name'][$i],
-                            'size' => $files['size'][$i]
+                            'size' => $files['size'][$i],
+                            'error' => $files['error'][$i]
                         ];
                         
                         $uploadResult = $imageService->uploadProductImage($fileInfo, (int)$id);
@@ -557,6 +563,8 @@ class ProductController {
                 return;
             }
             
+            $primary = (int)($_POST['primary_index'] ?? (empty($product['images']) ? 0 : -1));
+            if (isset($uploadedImages[$primary])) $uploadedImages[$primary]['is_primary'] = true;
             // Update product images in database
             $this->productModel->addProductImages((int)$id, $uploadedImages);
             
@@ -597,7 +605,8 @@ class ProductController {
             }
             
             // Check if product exists
-            $product = $this->productModel->getProductById((int)$id);
+            $admin = str_starts_with($this->request['path'] ?? '', '/api/admin/') && AuthMiddleware::isAdmin();
+            $product = $this->productModel->getProductById((int)$id, $admin);
             if (!$product) {
                 Response::notFound('Product not found');
                 return;
@@ -1293,10 +1302,11 @@ class ProductController {
             $filters['in_stock'] = filter_var($query['in_stock'], FILTER_VALIDATE_BOOLEAN);
         }
         
+        $filters['out_of_stock'] = filter_var($query['out_of_stock'] ?? false, FILTER_VALIDATE_BOOLEAN);
         // Sort filter
         if (!empty($query['sort'])) {
             $validSorts = [
-                'name_asc', 'name_desc',
+                'featured', 'popularity', 'name_asc', 'name_desc',
                 'price_asc', 'price_desc',
                 'created_asc', 'created_desc',
                 'stock_asc', 'stock_desc',

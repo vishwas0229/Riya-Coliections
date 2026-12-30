@@ -848,7 +848,7 @@ class ProductsPage {
     return `
       <div class="product-card" data-product-id="${product.id}">
         <div class="product-card__image-container">
-          <img src="${product.primaryImage || '../assets/placeholder.jpg'}" 
+          <img src="${product.primaryImage || '/assets/logo.svg'}"
                alt="${product.name}" 
                class="product-card__image"
                loading="lazy">
@@ -980,6 +980,7 @@ class ProductsPage {
     // Wishlist button
     const wishlistBtn = card.querySelector('.wishlist-btn');
     if (wishlistBtn) {
+      Wishlist.renderButton(productId, wishlistBtn);
       DOMUtils.addEventListener(wishlistBtn, 'click', (e) => {
         e.stopPropagation();
         this.toggleWishlist(productId, wishlistBtn);
@@ -1030,37 +1031,8 @@ class ProductsPage {
   /**
    * Toggle wishlist
    */
-  async toggleWishlist(productId, button) {
-    try {
-      if (!isAuthenticated()) {
-        this.showNotification('Please log in to manage wishlist', 'warning');
-        return;
-      }
-
-      // Toggle button state immediately for better UX
-      const isActive = button.classList.contains('active');
-      button.classList.toggle('active');
-      
-      const icon = button.querySelector('i');
-      if (icon) {
-        icon.className = isActive ? 'ri-heart-line' : 'ri-heart-fill';
-      }
-
-      // TODO: Implement wishlist API calls
-      this.showNotification(
-        isActive ? 'Removed from wishlist' : 'Added to wishlist', 
-        'success'
-      );
-    } catch (error) {
-      console.error('Wishlist error:', error);
-      // Revert button state on error
-      button.classList.toggle('active');
-      const icon = button.querySelector('i');
-      if (icon) {
-        icon.className = button.classList.contains('active') ? 'ri-heart-fill' : 'ri-heart-line';
-      }
-      this.showNotification('Failed to update wishlist', 'error');
-    }
+  toggleWishlist(productId, button) {
+    Wishlist.toggle(productId, button);
   }
 
   /**
@@ -1424,8 +1396,7 @@ class ProductsPage {
    * Show notification
    */
   showNotification(message, type = 'info') {
-    // This will be handled by the main notification system
-    console.log(`${type.toUpperCase()}: ${message}`);
+    window.NotificationManager.show(message, type);
   }
 }
 

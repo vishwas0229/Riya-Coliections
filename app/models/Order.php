@@ -65,7 +65,8 @@ class Order extends DatabaseModel {
             $insertData = [
                 'user_id' => $orderData['user_id'],
                 'order_number' => $orderNumber,
-                'status' => self::STATUS_PENDING,
+                'checkout_key' => $orderData['checkout_key'] ?? null,
+                'status' => $orderData['payment_method'] === self::PAYMENT_COD ? self::STATUS_CONFIRMED : self::STATUS_PENDING,
                 'payment_method' => $orderData['payment_method'],
                 'payment_status' => 'pending',
                 'subtotal' => $totals['subtotal'],
@@ -90,7 +91,18 @@ class Order extends DatabaseModel {
             $this->updateProductStock($orderData['items']);
             
             // Create order status history
-            $this->createOrderStatusHistory($orderId, self::STATUS_PENDING, 'Order created');
+            $this->createOrderStatusHistory($orderId, $insertData['status'], 'Order created');
+            if ($insertData['payment_method'] === self::PAYMENT_COD) {
+                if ($totals['total_amount'] < env('COD_MIN_AMOUNT', 100) || $totals['total_amount'] > env('COD_MAX_AMOUNT', 50000)) {
+                    throw new RuntimeException('Order outside COD limits', 422);
+                }
+                $this->db->executeQuery(
+                    "INSERT INTO payments (order_id,payment_method,amount,currency,status,cod_charges)
+                     VALUES (?, 'cod', ?, ?, 'pending', 0)",
+                    [$orderId, $totals['total_amount'], $insertData['currency']]
+                );
+                $this->removePurchasedItems($orderId);
+            }
             
             // Get created order with items
             $order = $this->getOrderById($orderId);
@@ -127,6 +139,7 @@ class Order extends DatabaseModel {
         try {
             // Get order details
             $sql = "SELECT o.*, 
+                           sa.first_name as recipient_first, sa.last_name as recipient_last, sa.phone as recipient_phone,
                            sa.address_line1 as shipping_address_line1,
                            sa.address_line2 as shipping_address_line2,
                            sa.city as shipping_city,
@@ -221,6 +234,10 @@ class Order extends DatabaseModel {
                     LEFT JOIN order_items oi ON o.id = oi.order_id
                     WHERE o.user_id = ?";
             $params = [$userId];
+            if (!empty($filters['search'])) {
+                $sql .= ' AND o.order_number LIKE ?';
+                $params[] = '%' . $filters['search'] . '%';
+            }
             
             if (!empty($filters['status'])) {
                 $sql .= " AND o.status = ?";
@@ -233,7 +250,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $sql .= " AND o.created_at <= ?";
+                $sql .= " AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $params[] = $filters['date_to'];
             }
             
@@ -246,6 +263,10 @@ class Order extends DatabaseModel {
             // Get total count
             $countSql = "SELECT COUNT(*) FROM orders WHERE user_id = ?";
             $countParams = [$userId];
+            if (!empty($filters['search'])) {
+                $countSql .= ' AND order_number LIKE ?';
+                $countParams[] = '%' . $filters['search'] . '%';
+            }
             
             if (!empty($filters['status'])) {
                 $countSql .= " AND status = ?";
@@ -258,7 +279,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $countSql .= " AND created_at <= ?";
+                $countSql .= " AND created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $countParams[] = $filters['date_to'];
             }
             
@@ -298,7 +319,7 @@ class Order extends DatabaseModel {
      * @return bool Success status
      * @throws Exception If update fails
      */
-    public function updateOrderStatus($orderId, $status, $notes = null) {
+    public function updateOrderStatus($orderId, $status, $notes = null, $customerCancellation = false) {
         try {
             $this->beginTransaction();
             
@@ -308,11 +329,20 @@ class Order extends DatabaseModel {
             }
             
             // Get current order
-            $order = $this->find($orderId);
+            $order = $this->db->fetchOne('SELECT * FROM orders WHERE id=? FOR UPDATE', [$orderId]);
             if (!$order) {
                 throw new Exception('Order not found', 404);
             }
             
+            if ($customerCancellation && !in_array($order['status'], [self::STATUS_PENDING, self::STATUS_CONFIRMED], true)) {
+                throw new Exception('Order cannot be cancelled in current status', 409);
+            }
+            if ($order['payment_method'] === 'razorpay' && $order['payment_status'] !== 'paid' && $status !== self::STATUS_CANCELLED) {
+                throw new Exception('Online payment is still pending', 409);
+            }
+            if ($status === self::STATUS_CANCELLED && $order['payment_status'] === 'paid') {
+                throw new Exception('Review the payment before cancellation', 409);
+            }
             // Check if status change is valid
             if (!$this->isValidStatusTransition($order['status'], $status)) {
                 throw new Exception('Invalid status transition', 400);
@@ -331,6 +361,10 @@ class Order extends DatabaseModel {
             // Create status history entry
             $this->createOrderStatusHistory($orderId, $status, $notes);
             
+            if ($status === self::STATUS_CANCELLED) {
+                $this->restoreProductStock($this->getOrderItems($orderId));
+                $this->db->executeQuery("UPDATE payments SET status='cancelled', cancelled_at=NOW() WHERE order_id=? AND status='pending'", [$orderId]);
+            }
             // Handle status-specific actions
             $this->handleStatusChange($orderId, $status, $order['status']);
             
@@ -365,46 +399,9 @@ class Order extends DatabaseModel {
      * @throws Exception If cancellation fails
      */
     public function cancelOrder($orderId, $reason = null) {
-        try {
-            $this->beginTransaction();
-            
-            // Get order
-            $order = $this->find($orderId);
-            if (!$order) {
-                throw new Exception('Order not found', 404);
-            }
-            
-            // Check if order can be cancelled
-            if (!in_array($order['status'], [self::STATUS_PENDING, self::STATUS_CONFIRMED])) {
-                throw new Exception('Order cannot be cancelled in current status', 400);
-            }
-            
-            // Update order status
-            $this->updateOrderStatus($orderId, self::STATUS_CANCELLED, $reason);
-            
-            // Restore product stock
-            $orderItems = $this->getOrderItems($orderId);
-            $this->restoreProductStock($orderItems);
-            
-            $this->commit();
-            
-            Logger::info('Order cancelled', [
-                'order_id' => $orderId,
-                'reason' => $reason
-            ]);
-            
-            return true;
-            
-        } catch (Exception $e) {
-            $this->rollback();
-            Logger::error('Order cancellation failed', [
-                'order_id' => $orderId,
-                'error' => $e->getMessage()
-            ]);
-            throw $e;
-        }
+        return $this->updateOrderStatus($orderId, self::STATUS_CANCELLED, $reason, true);
     }
-    
+
     /**
      * Get all orders with pagination and filtering (admin)
      * 
@@ -415,10 +412,11 @@ class Order extends DatabaseModel {
      */
     public function getAllOrders($filters = [], $page = 1, $perPage = 20) {
         try {
-            $sql = "SELECT o.*, u.first_name, u.last_name, u.email,
-                           COUNT(oi.id) as items_count
+            $sql = "SELECT o.*, u.first_name, u.last_name, u.email, sa.city as location,
+                           SUM(oi.quantity) as total_items, COUNT(oi.id) as items_count
                     FROM orders o
                     LEFT JOIN users u ON o.user_id = u.id
+                    LEFT JOIN addresses sa ON o.shipping_address_id = sa.id
                     LEFT JOIN order_items oi ON o.id = oi.order_id
                     WHERE 1=1";
             $params = [];
@@ -429,6 +427,10 @@ class Order extends DatabaseModel {
                 $params[] = $filters['status'];
             }
             
+            if (!empty($filters['payment_status'])) {
+                $sql .= " AND o.payment_status = ?";
+                $params[] = $filters['payment_status'];
+            }
             if (!empty($filters['payment_method'])) {
                 $sql .= " AND o.payment_method = ?";
                 $params[] = $filters['payment_method'];
@@ -440,7 +442,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $sql .= " AND o.created_at <= ?";
+                $sql .= " AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $params[] = $filters['date_to'];
             }
             
@@ -468,6 +470,10 @@ class Order extends DatabaseModel {
                 $countParams[] = $filters['status'];
             }
             
+            if (!empty($filters['payment_status'])) {
+                $countSql .= " AND o.payment_status = ?";
+                $countParams[] = $filters['payment_status'];
+            }
             if (!empty($filters['payment_method'])) {
                 $countSql .= " AND o.payment_method = ?";
                 $countParams[] = $filters['payment_method'];
@@ -479,7 +485,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $countSql .= " AND o.created_at <= ?";
+                $countSql .= " AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $countParams[] = $filters['date_to'];
             }
             
@@ -548,7 +554,7 @@ class Order extends DatabaseModel {
                     AVG(total_amount) as average_order_value,
                     COUNT(*) as completed_orders
                 FROM orders 
-                WHERE status IN ('delivered', 'completed')
+                WHERE payment_status = 'paid'
             ");
             
             $stats['revenue'] = [
@@ -730,7 +736,7 @@ class Order extends DatabaseModel {
      * @return array|null Payment details
      */
     private function getOrderPayment($orderId) {
-        $sql = "SELECT * FROM payments 
+        $sql = "SELECT id,order_id,payment_method,amount,currency,status,created_at FROM payments
                 WHERE order_id = ? 
                 ORDER BY created_at DESC 
                 LIMIT 1";
@@ -746,26 +752,25 @@ class Order extends DatabaseModel {
      */
     private function updateProductStock($items) {
         foreach ($items as $item) {
-            // Check current stock
-            $currentStock = $this->db->fetchColumn(
-                "SELECT stock_quantity FROM products WHERE id = ?",
-                [$item['product_id']]
+            $result = $this->db->executeQuery(
+                'UPDATE products SET stock_quantity = stock_quantity - ?
+                 WHERE id = ? AND is_active = 1 AND stock_quantity >= ? AND price = ?',
+                [$item['quantity'], $item['product_id'], $item['quantity'], $item['unit_price']]
             );
-            
-            if ($currentStock < $item['quantity']) {
-                throw new Exception("Insufficient stock for product ID {$item['product_id']}", 400);
+            if (!$result->rowCount()) {
+                throw new RuntimeException('Product price or stock changed. Refresh your cart.', 409);
             }
-            
-            // Update stock
-            $sql = "UPDATE products 
-                    SET stock_quantity = stock_quantity - ?, 
-                        updated_at = NOW() 
-                    WHERE id = ?";
-            
-            $this->db->executeQuery($sql, [$item['quantity'], $item['product_id']]);
         }
     }
-    
+
+    public function removePurchasedItems($orderId) {
+        $this->db->executeQuery(
+            'DELETE c FROM cart_items c JOIN orders o ON o.user_id = c.user_id
+             JOIN order_items i ON i.order_id = o.id AND i.product_id = c.product_id
+             WHERE o.id = ? AND c.quantity = i.quantity', [$orderId]
+        );
+    }
+
     /**
      * Restore product stock quantities (for cancelled orders)
      * 
@@ -1029,6 +1034,9 @@ class Order extends DatabaseModel {
         // Add address information if available
         if (isset($order['shipping_address_line1'])) {
             $sanitized['shipping_address'] = [
+                'first_name' => $order['recipient_first'],
+                'last_name' => $order['recipient_last'],
+                'phone' => $order['recipient_phone'],
                 'address_line1' => $order['shipping_address_line1'],
                 'address_line2' => $order['shipping_address_line2'],
                 'city' => $order['shipping_city'],
@@ -1067,6 +1075,8 @@ class Order extends DatabaseModel {
         // Add items count if available
         if (isset($order['items_count'])) {
             $sanitized['items_count'] = (int)$order['items_count'];
+            $sanitized['total_items'] = (int)($order['total_items'] ?? 0);
+            $sanitized['shipping_location'] = $order['location'] ?? '';
         }
         
         return $sanitized;

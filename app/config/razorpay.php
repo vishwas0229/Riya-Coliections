@@ -221,7 +221,7 @@ class RazorpayClient {
     /**
      * Convert amount from rupees to paise
      */
-    private function convertToPaise($amount) {
+    public function convertToPaise($amount) {
         return (int) round(floatval($amount) * 100);
     }
     
@@ -320,8 +320,8 @@ class RazorpayService {
     public function verifyWebhookSignature($payload, $signature) {
         try {
             if (empty($this->config['webhook_secret'])) {
-                Logger::warning('Webhook secret not configured, skipping signature verification');
-                return true; // Allow webhook processing without signature verification
+                Logger::warning('Webhook secret not configured');
+                return false;
             }
             
             $expectedSignature = hash_hmac('sha256', $payload, $this->config['webhook_secret']);
@@ -358,8 +358,7 @@ class RazorpayService {
         }
         
         Logger::info('Processing Razorpay webhook', [
-            'event' => $event['event'] ?? 'unknown',
-            'entity' => $event['payload']['payment']['entity'] ?? 'unknown'
+            'event' => $event['event'] ?? 'unknown'
         ]);
         
         return $event;

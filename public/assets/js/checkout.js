@@ -9,7 +9,7 @@ class CheckoutPage {
     this.maxSteps = 4;
     this.cartData = null;
     this.shippingAddress = null;
-    this.paymentMethod = 'razorpay';
+    this.paymentMethod = 'cod';
     this.savedAddresses = [];
     this.orderData = null;
     this.isProcessing = false;
@@ -76,7 +76,21 @@ class CheckoutPage {
    */
   async init() {
     try {
+      if (!isAuthenticated()) {
+        location.assign('login.html?redirect=' + encodeURIComponent(location.href));
+        return;
+      }
       this.bindEvents();
+      const methods = (await api.get('/payments/methods')).data;
+      for (const radio of this.elements.paymentRadios) {
+        radio.disabled = !methods[radio.value]?.enabled || (radio.value === 'razorpay' && typeof window.Razorpay !== 'function');
+        if (radio.disabled) radio.closest('label')?.setAttribute('hidden', '');
+      }
+      const selected = [...this.elements.paymentRadios].find(r => !r.disabled && r.checked)
+        || [...this.elements.paymentRadios].find(r => !r.disabled);
+      if (!selected) throw new Error('Payments unavailable');
+      selected.checked = true;
+      this.paymentMethod = selected.value;
       await this.loadCartData();
       await this.loadSavedAddresses();
       this.renderOrderSummary();
@@ -237,6 +251,7 @@ class CheckoutPage {
           const defaultAddress = this.savedAddresses.find(addr => addr.isDefault);
           if (defaultAddress) {
             this.shippingAddress = defaultAddress;
+            this.elements.addressForm.style.display = "none";
           }
         }
       }
@@ -403,7 +418,7 @@ class CheckoutPage {
    */
   async validateShippingAndContinue() {
     // If saved address is selected, continue
-    if (this.shippingAddress) {
+    if (this.shippingAddress?.id && this.elements.addressForm.style.display === "none") {
       this.goToStep(2);
       return;
     }
@@ -430,34 +445,7 @@ class CheckoutPage {
       type: addressData.addressType || 'home'
     };
     
-    // Save address if requested and user is authenticated
-    if (addressData.saveAddress && isAuthenticated()) {
-      try {
-        const addressToSave = {
-          firstName: this.shippingAddress.firstName,
-          lastName: this.shippingAddress.lastName,
-          phone: this.shippingAddress.phone,
-          addressLine1: this.shippingAddress.addressLine1,
-          addressLine2: this.shippingAddress.addressLine2,
-          city: this.shippingAddress.city,
-          state: this.shippingAddress.state,
-          postalCode: this.shippingAddress.postalCode,
-          type: this.shippingAddress.type || 'home',
-          isDefault: false
-        };
-        
-        const response = await ApiService.addresses.create(addressToSave);
-        if (response.success) {
-          this.showSuccess('Address saved successfully');
-          // Add the new address to saved addresses
-          this.savedAddresses.push(response.data.address);
-        }
-      } catch (error) {
-        console.error('Error saving address:', error);
-        // Continue anyway
-      }
-    }
-    
+    this.shippingAddress.isSaved = Boolean(addressData.saveAddress);
     this.goToStep(2);
   }
   
@@ -808,13 +796,9 @@ class CheckoutPage {
     // Calculate shipping
     let shippingCost = subtotal >= 500 ? 0 : 50;
     
-    // Add COD charges if applicable
-    if (this.paymentMethod === 'cod') {
-      shippingCost += 25; // COD handling charges
-    }
     
     // Calculate tax (18% GST)
-    const taxableAmount = subtotal - discountAmount + shippingCost;
+    const taxableAmount = subtotal - discountAmount;
     const taxAmount = taxableAmount * 0.18;
     
     // Calculate total
@@ -873,7 +857,7 @@ class CheckoutPage {
       // First create the order
       const orderData = {
         items: this.cartData.items.map(item => ({
-          product_id: item.id || item.product_id,
+          product_id: item.product_id || item.id,
           quantity: item.quantity
         })),
         shipping_address_id: this.shippingAddress.id,
@@ -894,29 +878,36 @@ class CheckoutPage {
           state: this.shippingAddress.state,
           postalCode: this.shippingAddress.postalCode,
           type: this.shippingAddress.type || 'home',
-          isDefault: false
+          isDefault: false,
+          isSaved: this.shippingAddress.isSaved
         });
         
         if (addressResponse.success) {
-          orderData.shipping_address_id = addressResponse.data.address.id;
+          this.shippingAddress = addressResponse.data.address;
+          orderData.shipping_address_id = this.shippingAddress.id;
         } else {
           throw new Error('Failed to save shipping address');
         }
       }
       
       // Create the order
+      const fingerprint = JSON.stringify([getCurrentUser()?.id, orderData]);
+      const last = JSON.parse(sessionStorage.getItem('riya_checkout') || 'null');
+      orderData.checkout_key = last?.fingerprint === fingerprint ? last.key : crypto.randomUUID();
+      sessionStorage.setItem('riya_checkout', JSON.stringify({fingerprint, key: orderData.checkout_key}));
       const orderResponse = await ApiService.orders.create(orderData);
       
-      if (!orderResponse.order) {
+      if (!orderResponse.data?.id) {
         throw new Error(orderResponse.error || 'Failed to create order');
       }
       
-      const order = orderResponse.order;
+      const order = orderResponse.data;
       
       if (this.paymentMethod === 'razorpay') {
         await this.processRazorpayPayment(order);
       } else {
-        await this.processCODOrder(order);
+        this.orderData = order;
+        this.showOrderSuccess();
       }
       
     } catch (error) {
@@ -940,11 +931,11 @@ class CheckoutPage {
         currency: 'INR'
       });
       
-      if (!response.payment_order) {
+      if (!response.data?.payment_order) {
         throw new Error(response.error || 'Failed to create payment order');
       }
       
-      const { payment_order, razorpay_key } = response;
+      const { payment_order, razorpay_key } = response.data;
       
       // Initialize Razorpay checkout
       const options = {
@@ -966,7 +957,7 @@ class CheckoutPage {
         },
         modal: {
           ondismiss: () => {
-            this.showError('Payment cancelled. Please try again.');
+            this.showError('Payment window closed. Retry here or cancel the pending order in order history.');
           }
         }
       };
@@ -994,8 +985,8 @@ class CheckoutPage {
       
       const response = await ApiService.payments.verifyRazorpay(verificationData);
       
-      if (response.payment_status === 'success') {
-        this.orderData = response.order;
+      if (response.data?.order?.payment_status === 'paid') {
+        this.orderData = response.data.order;
         this.showOrderSuccess();
       } else {
         throw new Error(response.message || 'Payment verification failed');
@@ -1008,34 +999,12 @@ class CheckoutPage {
   }
   
   /**
-   * Process COD order
-   */
-  async processCODOrder(order) {
-    try {
-      const response = await ApiService.payments.processCOD({
-        order_id: order.id,
-        delivery_instructions: null
-      });
-      
-      if (response.payment_status === 'confirmed') {
-        this.orderData = response.order;
-        this.showOrderSuccess();
-      } else {
-        throw new Error(response.error || 'Failed to place COD order');
-      }
-      
-    } catch (error) {
-      console.error('Error processing COD order:', error);
-      throw error;
-    }
-  }
-  
-  /**
    * Show order success
    */
   showOrderSuccess() {
-    // Clear cart
-    this.clearCart();
+    sessionStorage.removeItem('riya_checkout');
+    CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA);
+    document.dispatchEvent(new CustomEvent('cartUpdated'));
     
     // Go to success step
     this.goToStep(4);
@@ -1119,9 +1088,6 @@ class CheckoutPage {
     
     let shippingCost = subtotal >= 500 ? 0 : 50;
     
-    if (this.paymentMethod === 'cod') {
-      shippingCost += 25;
-    }
     
     return shippingCost;
   }
@@ -1136,7 +1102,7 @@ class CheckoutPage {
     
     const discountAmount = this.cartData.discount || 0;
     const shippingCost = this.calculateShippingCost();
-    const taxableAmount = subtotal - discountAmount + shippingCost;
+    const taxableAmount = subtotal - discountAmount;
     
     return taxableAmount * 0.18;
   }

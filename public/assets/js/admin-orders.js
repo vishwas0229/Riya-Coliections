@@ -174,8 +174,8 @@ class AdminOrdersManager {
       const token = localStorage.getItem('admin_auth_token');
       const queryParams = new URLSearchParams({
         page: this.currentPage,
-        limit: this.ordersPerPage,
-        ...this.filters
+        per_page: this.ordersPerPage,
+        ...this.filters, date_from:this.filters.start_date, date_to:this.filters.end_date
       });
 
       const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders?${queryParams}`, {
@@ -189,12 +189,13 @@ class AdminOrdersManager {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      const data = await response.json();
+      const {data} = await response.json();
       
       if (data.orders) {
-        this.orders = data.orders;
+        this.orders = data.orders.map(adminOrder);
+        data.pagination.total_orders = data.pagination.total;
         this.totalOrders = data.pagination?.total_orders || 0;
-        this.orderStats = data.statistics || {};
+        this.orderStats = {...data.statistics, ...data.statistics.revenue};
         
         this.updateOrdersUI();
         this.updateOrderStats();
@@ -246,9 +247,9 @@ class AdminOrdersManager {
         </td>
         <td>
           <div class="customer-info">
-            <div class="customer-name">${order.customer.name}</div>
-            <div class="customer-email">${order.customer.email}</div>
-            <div class="customer-location">${order.shipping_location}</div>
+            <div class="customer-name">${adminText(order.customer.name)}</div>
+            <div class="customer-email">${adminText(order.customer.email)}</div>
+            <div class="customer-location">${adminText(order.shipping_location)}</div>
           </div>
         </td>
         <td>
@@ -274,6 +275,9 @@ class AdminOrdersManager {
             <button class="action-btn action-btn--view" title="View Details" data-action="view" data-order-id="${order.id}">
               <i class="ri-eye-line"></i>
             </button>
+            ${order.payment_method === 'cod' && order.status === 'delivered' && order.payment_status === 'pending' ? `
+              <button class="action-btn" data-action="collect" data-order-id="${order.id}">Record cash</button>
+            ` : ''}
             <button class="action-btn action-btn--status" title="Update Status" data-action="status" data-order-id="${order.id}">
               <i class="ri-edit-line"></i>
             </button>
@@ -315,7 +319,7 @@ class AdminOrdersManager {
     });
 
     // Action buttons
-    document.querySelectorAll('.action-btn').forEach(btn => {
+    document.querySelectorAll('#ordersTableBody .action-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const action = e.currentTarget.dataset.action;
         const orderId = parseInt(e.currentTarget.dataset.orderId);
@@ -324,12 +328,29 @@ class AdminOrdersManager {
           case 'view':
             this.showOrderDetail(orderId);
             break;
+          case 'collect':
+            this.recordCash(orderId);
+            break;
           case 'status':
             this.showOrderStatusModal(orderId);
             break;
         }
       });
     });
+  }
+
+  async recordCash(orderId) {
+    if (!confirm('Confirm you received the full order amount in cash?')) return;
+    try {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/payments/cod/confirm/${orderId}`, {
+        method: 'PUT', headers: {Authorization:'Bearer ' + localStorage.getItem('admin_auth_token')}
+      });
+      if (!response.ok) throw new Error('Could not record cash collection');
+      await this.loadOrders();
+      NotificationManager.show('Cash collection recorded', 'success');
+    } catch (error) {
+      NotificationManager.show(error.message, 'error');
+    }
   }
 
   /**
@@ -349,8 +370,8 @@ class AdminOrdersManager {
     }
 
     if (pendingOrdersEl) {
-      const pendingCount = (this.orderStats.status_breakdown?.placed || 0) + 
-                          (this.orderStats.status_breakdown?.processing || 0);
+      const pendingCount = (this.orderStats.by_status?.pending || 0) + (this.orderStats.by_status?.confirmed || 0) +
+                          (this.orderStats.by_status?.processing || 0);
       pendingOrdersEl.textContent = this.formatNumber(pendingCount);
     }
 
@@ -570,7 +591,7 @@ class AdminOrdersManager {
 
       // Load order details
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders/${orderId}`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/orders/${orderId}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -583,7 +604,8 @@ class AdminOrdersManager {
 
       const data = await response.json();
       
-      if (data.order) {
+      if (data.success && data.data) {
+        data.order = adminOrder(data.data);
         this.renderOrderDetail(data.order);
         if (title) {
           title.textContent = `Order #${data.order.order_number}`;
@@ -627,27 +649,15 @@ class AdminOrdersManager {
           <div class="order-detail-section-content">
             <div class="detail-row">
               <span class="detail-label">Name:</span>
-              <span class="detail-value">${order.customer.first_name} ${order.customer.last_name}</span>
+              <span class="detail-value">${adminText(order.customer.first_name)} ${adminText(order.customer.last_name)}</span>
             </div>
             <div class="detail-row">
               <span class="detail-label">Email:</span>
-              <span class="detail-value">${order.customer.email}</span>
+              <span class="detail-value">${adminText(order.customer.email)}</span>
             </div>
             <div class="detail-row">
               <span class="detail-label">Phone:</span>
-              <span class="detail-value">${order.customer.phone || 'N/A'}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">Member Since:</span>
-              <span class="detail-value">${this.formatDate(order.customer.member_since)}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">Total Orders:</span>
-              <span class="detail-value">${order.customer.statistics.total_orders}</span>
-            </div>
-            <div class="detail-row">
-              <span class="detail-label">Total Spent:</span>
-              <span class="detail-value">${this.formatCurrency(order.customer.statistics.total_spent)}</span>
+              <span class="detail-value">${adminText(order.customer.phone || 'N/A')}</span>
             </div>
           </div>
         </div>
@@ -657,20 +667,20 @@ class AdminOrdersManager {
           <div class="order-detail-section-content">
             <div class="detail-row">
               <span class="detail-label">Name:</span>
-              <span class="detail-value">${order.shipping_address.first_name} ${order.shipping_address.last_name}</span>
+              <span class="detail-value">${adminText(order.shipping_address.first_name)} ${adminText(order.shipping_address.last_name)}</span>
             </div>
             <div class="detail-row">
               <span class="detail-label">Address:</span>
               <span class="detail-value">
-                ${order.shipping_address.address_line1}<br>
-                ${order.shipping_address.address_line2 ? order.shipping_address.address_line2 + '<br>' : ''}
-                ${order.shipping_address.city}, ${order.shipping_address.state} ${order.shipping_address.postal_code}<br>
-                ${order.shipping_address.country}
+                ${adminText(order.shipping_address.address_line1)}<br>
+                ${order.shipping_address.address_line2 ? adminText(order.shipping_address.address_line2) + '<br>' : ''}
+                ${adminText(order.shipping_address.city)}, ${adminText(order.shipping_address.state)} ${adminText(order.shipping_address.postal_code)}<br>
+                ${adminText(order.shipping_address.country)}
               </span>
             </div>
             <div class="detail-row">
               <span class="detail-label">Phone:</span>
-              <span class="detail-value">${order.shipping_address.phone || 'N/A'}</span>
+              <span class="detail-value">${adminText(order.shipping_address.phone || 'N/A')}</span>
             </div>
           </div>
         </div>
@@ -743,11 +753,11 @@ class AdminOrdersManager {
             ${order.items.map(item => `
               <div class="order-item">
                 ${item.image_url ? 
-                  `<img src="${item.image_url}" alt="${item.product_name}" class="order-item-image">` :
+                  `<img src="${item.image_url}" alt="${adminText(item.product_name)}" class="order-item-image">` :
                   `<div class="order-item-image-placeholder"><i class="ri-image-line"></i></div>`
                 }
                 <div class="order-item-info">
-                  <h4 class="order-item-name">${item.product_name}</h4>
+                  <h4 class="order-item-name">${adminText(item.product_name)}</h4>
                   ${item.brand ? `<div class="order-item-brand">${item.brand}</div>` : ''}
                   ${item.sku ? `<div class="order-item-sku">SKU: ${item.sku}</div>` : ''}
                 </div>
@@ -774,10 +784,10 @@ class AdminOrdersManager {
                 </div>
                 <div class="status-history-content">
                   <div class="status-history-status">
-                    ${this.formatStatus(history.previous_status)} → ${this.formatStatus(history.new_status)}
+                    ${this.formatStatus(history.status)}
                   </div>
-                  <div class="status-history-date">${this.formatDate(history.changed_at)} by ${history.changed_by}</div>
-                  ${history.notes ? `<div class="status-history-notes">${history.notes}</div>` : ''}
+                  <div class="status-history-date">${this.formatDate(history.created_at)}</div>
+                  ${history.notes ? `<div class="status-history-notes">${adminText(history.notes)}</div>` : ''}
                 </div>
               </div>
             `).join('')}
@@ -790,7 +800,7 @@ class AdminOrdersManager {
       <div class="order-detail-section">
         <div class="order-detail-section-header">Order Notes</div>
         <div class="order-detail-section-content">
-          <p>${order.notes}</p>
+          <p>${adminText(order.notes)}</p>
         </div>
       </div>
       ` : ''}
@@ -850,7 +860,7 @@ class AdminOrdersManager {
       this.clearFormErrors(form);
 
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders/${orderId}/status`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/orders/${orderId}/status`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -947,32 +957,19 @@ class AdminOrdersManager {
       this.clearFormErrors(form);
 
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders/bulk-status`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          order_ids: Array.from(this.selectedOrders),
-          status: formData.get('status'),
-          notes: formData.get('notes')
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (data.details) {
-          this.showFormErrors(form, data.details);
-        } else {
-          throw new Error(data.error || 'Failed to update orders');
-        }
-        return;
+      const errors = [];
+      let successful = 0;
+      for (const id of this.selectedOrders) {
+        const result = await fetch(`${API_CONFIG.BASE_URL}/orders/${id}/status`, {
+          method: 'PUT',
+          headers: {Authorization: `Bearer ${token}`, 'Content-Type':'application/json'},
+          body: JSON.stringify({status:formData.get('status'), notes:formData.get('notes')})
+        });
+        if (result.ok) successful++;
+        else errors.push(id);
       }
+      const summary = {successful_updates:successful, failed_updates:errors.length};
 
-      const { results, errors, summary } = data;
-      
       if (errors && errors.length > 0) {
         NotificationManager.show(
           `Bulk update completed with ${summary.successful_updates} successes and ${summary.failed_updates} errors`, 
@@ -1004,21 +1001,26 @@ class AdminOrdersManager {
       const token = localStorage.getItem('admin_auth_token');
       const queryParams = new URLSearchParams({
         format: 'csv',
-        ...this.filters
+        ...this.filters, date_from:this.filters.start_date, date_to:this.filters.end_date
       });
 
-      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders/export?${queryParams}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
+      const columns = ['order_number','created_at','status','payment_method','payment_status','total_amount','currency'];
+      const rows = [columns.join(',')];
+      let pages = 1;
+      for (let page = 1; page <= pages; page++) {
+        queryParams.set('page',page);
+        queryParams.set('per_page',100);
+        const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders?${queryParams}`, {
+          headers: {Authorization: `Bearer ${token}`}
+        });
+        if (!response.ok) throw new Error('Unable to export orders');
+        const {data} = await response.json();
+        pages = data.pagination.total_pages;
+        for (const row of data.orders) {
+          rows.push(columns.map(key => '"' + String(row[key] ?? '').replaceAll('"','""') + '"').join(','));
         }
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-
-      // Download the file
-      const blob = await response.blob();
+      const blob = new Blob([rows.join('\r\n')], {type:'text/csv;charset=utf-8'});
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

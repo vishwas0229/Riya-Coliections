@@ -107,15 +107,12 @@ class Database {
                 );
                 
                 // Enhanced PDO options for security and performance
-                $options = array_merge($this->config['options'], [
+                // Preserve PDO's integer option keys.
+                $options = $this->config['options'] + [
                     PDO::MYSQL_ATTR_USE_BUFFERED_QUERY => true,
-                    PDO::MYSQL_ATTR_INIT_COMMAND => sprintf(
-                        "SET NAMES %s COLLATE %s, time_zone = '+00:00', sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'",
-                        $this->config['charset'],
-                        $this->config['collation']
-                    )
-                ]);
-                
+                    PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"
+                ];
+
                 $this->connection = new PDO(
                     $dsn, 
                     $this->config['username'], 
@@ -281,27 +278,11 @@ class Database {
             // Validate SQL query for security
             $this->validateQuery($sql);
             
-            // Check query cache first
-            $cacheKey = $this->getCacheKey($sql, $params);
-            if ($this->isSelectQuery($sql) && isset($this->queryCache[$cacheKey])) {
-                $this->connectionStats['cache_hits']++;
-                Logger::debug('Query cache hit', ['cache_key' => $cacheKey]);
-                return $this->queryCache[$cacheKey];
-            }
-            
+            // A PDOStatement holds a mutable cursor. Never reuse a consumed result.
             $stmt = $this->getConnection()->prepare($sql);
             
             // Enhanced parameter binding with type detection
             $this->bindParameters($stmt, $params);
-            
-            // Log query for debugging (in development only)
-            if (isDevelopment()) {
-                Logger::debug('Executing database query', [
-                    'sql' => $sql,
-                    'params' => $this->sanitizeParamsForLogging($params),
-                    'cache_key' => $cacheKey
-                ]);
-            }
             
             $stmt->execute();
             
@@ -309,12 +290,6 @@ class Database {
             $executionTime = (microtime(true) - $startTime) * 1000;
             $this->connectionStats['queries_executed']++;
             $this->connectionStats['total_execution_time'] += $executionTime;
-            
-            // Cache SELECT queries
-            if ($this->isSelectQuery($sql)) {
-                $this->cacheQuery($cacheKey, $stmt);
-                $this->connectionStats['cache_misses']++;
-            }
             
             // Log slow queries
             if ($executionTime > 1000) { // Queries taking more than 1 second
@@ -350,7 +325,7 @@ class Database {
             '/\bUNION\s+.*SELECT\b/i',
             '/\bEXEC\s*\(/i',
             '/\bSYSTEM\s*\(/i',
-            '/\bDELETE\s+FROM\b/i',
+            '/\bDELETE\s+FROM\b(?![^;]*\bWHERE\b)/i',
             '/\'\s*OR\s+\'\d+\'\s*=\s*\'\d+\'/i', // OR '1'='1' pattern
             '/\'\s*OR\s+\d+\s*=\s*\d+/i', // OR 1=1 pattern
             '/;\s*(DROP|DELETE|TRUNCATE|ALTER|CREATE)\b/i', // SQL injection with semicolon
