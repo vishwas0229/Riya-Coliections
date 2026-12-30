@@ -231,7 +231,6 @@ class SecurityMiddleware {
             '/wp-admin/',
             '/wp-login/',
             '/phpmyadmin/',
-            '/admin/',
             '/administrator/',
             '/xmlrpc.php',
             '/wp-config.php',
@@ -369,7 +368,7 @@ class SecurityMiddleware {
     private static function getRateLimitType() {
         $uri = $_SERVER['REQUEST_URI'] ?? '';
         
-        if (strpos($uri, '/api/auth/') !== false) {
+        if (str_starts_with($uri, '/api/auth/') || $uri === '/api/admin/login') {
             return 'auth';
         } elseif (strpos($uri, '/api/upload') !== false) {
             return 'upload';

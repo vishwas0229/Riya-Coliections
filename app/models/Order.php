@@ -65,7 +65,8 @@ class Order extends DatabaseModel {
             $insertData = [
                 'user_id' => $orderData['user_id'],
                 'order_number' => $orderNumber,
-                'status' => self::STATUS_PENDING,
+                'checkout_key' => $orderData['checkout_key'] ?? null,
+                'status' => $orderData['payment_method'] === self::PAYMENT_COD ? self::STATUS_CONFIRMED : self::STATUS_PENDING,
                 'payment_method' => $orderData['payment_method'],
                 'payment_status' => 'pending',
                 'subtotal' => $totals['subtotal'],
@@ -90,7 +91,18 @@ class Order extends DatabaseModel {
             $this->updateProductStock($orderData['items']);
             
             // Create order status history
-            $this->createOrderStatusHistory($orderId, self::STATUS_PENDING, 'Order created');
+            $this->createOrderStatusHistory($orderId, $insertData['status'], 'Order created');
+            if ($insertData['payment_method'] === self::PAYMENT_COD) {
+                if ($totals['total_amount'] < env('COD_MIN_AMOUNT', 100) || $totals['total_amount'] > env('COD_MAX_AMOUNT', 50000)) {
+                    throw new RuntimeException('Order outside COD limits', 422);
+                }
+                $this->db->executeQuery(
+                    "INSERT INTO payments (order_id,payment_method,amount,currency,status,cod_charges)
+                     VALUES (?, 'cod', ?, ?, 'pending', 0)",
+                    [$orderId, $totals['total_amount'], $insertData['currency']]
+                );
+                $this->removePurchasedItems($orderId);
+            }
             
             // Get created order with items
             $order = $this->getOrderById($orderId);
@@ -730,7 +742,7 @@ class Order extends DatabaseModel {
      * @return array|null Payment details
      */
     private function getOrderPayment($orderId) {
-        $sql = "SELECT * FROM payments 
+        $sql = "SELECT id,order_id,payment_method,amount,currency,status,created_at FROM payments 
                 WHERE order_id = ? 
                 ORDER BY created_at DESC 
                 LIMIT 1";
@@ -746,26 +758,25 @@ class Order extends DatabaseModel {
      */
     private function updateProductStock($items) {
         foreach ($items as $item) {
-            // Check current stock
-            $currentStock = $this->db->fetchColumn(
-                "SELECT stock_quantity FROM products WHERE id = ?",
-                [$item['product_id']]
+            $result = $this->db->executeQuery(
+                'UPDATE products SET stock_quantity = stock_quantity - ?
+                 WHERE id = ? AND is_active = 1 AND stock_quantity >= ? AND price = ?',
+                [$item['quantity'], $item['product_id'], $item['quantity'], $item['unit_price']]
             );
-            
-            if ($currentStock < $item['quantity']) {
-                throw new Exception("Insufficient stock for product ID {$item['product_id']}", 400);
+            if (!$result->rowCount()) {
+                throw new RuntimeException('Product price or stock changed. Refresh your cart.', 409);
             }
-            
-            // Update stock
-            $sql = "UPDATE products 
-                    SET stock_quantity = stock_quantity - ?, 
-                        updated_at = NOW() 
-                    WHERE id = ?";
-            
-            $this->db->executeQuery($sql, [$item['quantity'], $item['product_id']]);
         }
     }
-    
+
+    public function removePurchasedItems($orderId) {
+        $this->db->executeQuery(
+            'DELETE c FROM cart_items c JOIN orders o ON o.user_id = c.user_id
+             JOIN order_items i ON i.order_id = o.id AND i.product_id = c.product_id
+             WHERE o.id = ? AND c.quantity = i.quantity', [$orderId]
+        );
+    }
+
     /**
      * Restore product stock quantities (for cancelled orders)
      * 

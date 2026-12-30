@@ -516,7 +516,7 @@ class AdminController {
         $users = $this->db->fetchAll($sql, $sqlParams);
         $total = $this->db->fetchColumn($countSql, array_slice($sqlParams, 0, -2));
         
-        Response::success([
+        Response::success('Results', [
             'users' => $users,
             'pagination' => [
                 'current_page' => $page,
@@ -551,7 +551,7 @@ class AdminController {
             'last_order_date' => $this->getLastOrderDate($userId)
         ];
         
-        Response::success([
+        Response::success('Results', [
             'user' => $user,
             'orders' => $orders['orders'],
             'statistics' => $stats
@@ -631,7 +631,7 @@ class AdminController {
                 Response::error('Failed to update order');
             }
         } else {
-            Response::badRequest('No valid update parameters provided');
+            Response::error('No valid update parameters provided');
         }
     }
     

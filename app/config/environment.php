@@ -21,7 +21,7 @@ function loadEnvironmentVariables() {
     // Check if .env file exists
     if (!file_exists($envFile)) {
         // In production, environment variables should be set by the hosting provider
-        if (getenv('APP_ENV') !== 'production') {
+        if (getenv('APP_ENV') === 'development' && !getenv('DB_HOST')) {
             error_log("Warning: .env file not found at {$envFile}");
         }
         return;
