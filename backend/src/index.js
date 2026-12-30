@@ -1,12 +1,13 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { root, env, one, pool } from './db.js';
-import { startMailer, enabled } from './mail.js';
+import { paths } from './paths.js';
+import { env, one, pool } from './db.js';
+import { startMailer, enabled } from './services/mail.js';
 import { ok } from './http.js';
-import accounts from './auth.js';
-import products from './catalog.js';
-import customer from './customer.js';
-import orders from './orders.js';
+import accounts from './routes/auth.js';
+import products from './routes/catalog.js';
+import customer from './routes/customer.js';
+import orders from './routes/orders.js';
 
 const port = Number(env.PORT || 8000);
 env.APP_URL = new URL(env.APP_URL || 'http://127.0.0.1:' + port).origin;
@@ -60,7 +61,12 @@ for (const name of [
     res.redirect('/pages/' + name + '.html' + new URL(req.originalUrl, env.APP_URL).search),
   );
 }
-app.use(express.static(root + 'public', { dotfiles: 'deny' }));
+// Preserve storefront URLs already stored in MySQL and linked from HTML.
+app.use(express.static(paths.frontend, { dotfiles: 'deny' }));
+app.use('/assets', express.static(paths.images, { dotfiles: 'deny', index: false }));
+app.use('/uploads', express.static(paths.uploads, { dotfiles: 'deny', index: false }));
+// Upgrades can still read old uploads until their storage volume is moved.
+app.use('/uploads', express.static(paths.legacyUploads, { dotfiles: 'deny', index: false }));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   const conflict = err.code === 'ER_DUP_ENTRY';

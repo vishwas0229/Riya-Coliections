@@ -1,7 +1,7 @@
 name: Store integration
 on:
   push:
-    branches: [main, feat/node-cod-smtp]
+    branches: [main]
   pull_request:
     branches: [main]
 permissions:
@@ -27,7 +27,7 @@ jobs:
       - run: npm ci --no-fund --no-audit
       - name: Check source and pricing
         run: |
-          find public server scripts tests -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+          find frontend backend tests -type f \( -name '*.js' -o -name '*.cjs' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
           node tests/links.mjs
           npm test
       - name: Verify Node, MySQL, COD, SMTP and browser flows
@@ -38,7 +38,7 @@ jobs:
           npm run test:store
           mysql -uroot -e 'CREATE DATABASE riya_upgrade CHARACTER SET utf8mb4'
           export DB_NAME=riya_upgrade
-          for migration in database/migrations/00[1-6]*.sql; do
+          for migration in backend/database/migrations/00[1-6]*.sql; do
             mysql -uroot riya_upgrade < "$migration"
           done
           mysql -uroot riya_upgrade -e "INSERT INTO users(email,first_name,last_name,password_hash,role) VALUES ('old@example.test','Test','Owner','legacy-fixture','admin')"

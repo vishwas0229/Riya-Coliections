@@ -3,9 +3,9 @@ import { rateLimit } from 'express-rate-limit';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { env, required, one, query, transaction } from './db.js';
-import { ok, check, field, email } from './http.js';
-import { send, enabled } from './mail.js';
+import { env, required, one, query, transaction } from '../db.js';
+import { ok, check, field, email } from '../http.js';
+import { send, enabled } from '../services/mail.js';
 
 const secret = required('JWT_SECRET');
 if (secret.length < 32) throw new Error('Set a strong JWT_SECRET of at least 32 characters');

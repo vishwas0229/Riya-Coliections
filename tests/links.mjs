@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, join, relative, sep } from 'node:path';
+import { paths } from '../backend/src/paths.js';
 
-const root = resolve('public');
+const root = paths.frontend;
+const assetPrefix = 'assets' + sep;
 const broken = [];
 let checked = 0;
 for (const file of readdirSync(root, { recursive: true }).filter((path) => path.endsWith('.html'))) {
@@ -11,7 +13,9 @@ for (const file of readdirSync(root, { recursive: true }).filter((path) => path.
     const path = url.split(/[?#]/)[0];
     if (!path || /^(?:[a-z]+:|\/\/)/i.test(path)) continue;
     const target = path.startsWith('/') ? resolve(root, '.' + path) : resolve(dirname(full), path);
-    if (!existsSync(target)) broken.push(file + ' -> ' + path);
+    const local = relative(root, target);
+    const image = local.startsWith(assetPrefix) && existsSync(join(paths.images, local.slice(assetPrefix.length)));
+    if (local.startsWith('..') || (!existsSync(target) && !image)) broken.push(file + ' -> ' + path);
     checked++;
   }
 }

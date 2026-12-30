@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import { auth, admin } from './auth.js';
-import { page, ok, check, number, field } from './http.js';
-import { query, one, transaction } from './db.js';
-import { notify } from './mail.js';
-import { cartLines, totals } from './totals.js';
+import { page, ok, check, number, field } from '../http.js';
+import { query, one, transaction } from '../db.js';
+import { notify } from '../services/mail.js';
+import { cartLines, totals } from '../services/totals.js';
 
 const routes = Router();
 routes.get('/payments/methods', (req, res) => ok(res, { cod: { name: 'Cash on Delivery', enabled: true } }));

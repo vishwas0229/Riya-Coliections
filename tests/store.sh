@@ -8,14 +8,21 @@ export PORT=8010 HOST=127.0.0.1 APP_URL=http://127.0.0.1:8010
 export STORE_NOTIFY_EMAIL=orders@example.test
 export STORE_TEST_PASSWORD="Test!1$(openssl rand -hex 14)"
 export MAIL_CAPTURE=$(mktemp)
-node scripts/migrate.js
-node scripts/migrate.js
+node backend/scripts/migrate.js
+node backend/scripts/migrate.js
+npm run thumbnails
+# Verify upgrades can still serve product files created by the previous layout.
+mkdir -p public/uploads
+legacy=$(mktemp public/uploads/legacy-XXXXXXXX.jpg)
+cp resources/images/hero-img-optimized.jpg "$legacy"
 node tests/smtp.mjs &
 smtp=$!
-node server/index.js &
+node backend/src/index.js &
 server=$!
-trap 'kill "$server" "$smtp" 2>/dev/null || true; rm -f "$MAIL_CAPTURE"' EXIT
+trap 'kill "$server" "$smtp" 2>/dev/null || true; rm -f "$MAIL_CAPTURE" "$legacy"' EXIT
 curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$APP_URL/api/health" >/dev/null
+curl -fsS "$APP_URL/uploads/${legacy##*/}" | cmp - "$legacy"
+echo 'Legacy upload URL preserved'
 npm run smtp:verify
 node tests/store.mjs
 if [[ ${RUN_BROWSER:-} == 1 ]]; then node tests/browser.cjs; fi

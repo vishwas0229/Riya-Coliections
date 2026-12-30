@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { env, required, query, one, transaction } from './db.js';
+import { env, required, query, one, transaction } from '../db.js';
 
 const localTest = env.APP_ENV === 'testing' && env.SMTP_HOST === '127.0.0.1';
 export const enabled = Boolean(env.SMTP_HOST);

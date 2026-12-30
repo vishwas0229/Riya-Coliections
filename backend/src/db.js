@@ -1,9 +1,8 @@
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
-import { fileURLToPath } from 'node:url';
+import { paths } from './paths.js';
 
-export const root = fileURLToPath(new URL('../', import.meta.url));
-dotenv.config({ path: root + '.env', quiet: true });
+dotenv.config({ path: paths.env, quiet: true });
 export const env = process.env;
 export function required(name) {
   if (!env[name]) throw new Error('Set ' + name + ' in the environment');
