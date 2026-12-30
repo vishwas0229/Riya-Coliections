@@ -9,6 +9,7 @@
  */
 
 require_once __DIR__ . '/../services/PaymentService.php';
+require_once __DIR__ . '/../models/Order.php';
 require_once __DIR__ . '/../middleware/AuthMiddleware.php';
 require_once __DIR__ . '/../utils/Response.php';
 require_once __DIR__ . '/../utils/Logger.php';
@@ -112,173 +113,41 @@ class PaymentController {
      * POST /api/payments/razorpay/create
      */
     public function createRazorpayPayment() {
-        // Authenticate user
-        $user = AuthMiddleware::authenticate();
-        
-        // Get request data
         $input = json_decode(file_get_contents('php://input'), true);
-        
-        if (!$input) {
-            Response::error('Invalid JSON input', 400);
-            return;
-        }
-        
-        // Validate required fields
-        $required = ['order_id', 'amount'];
-        foreach ($required as $field) {
-            if (!isset($input[$field]) || empty($input[$field])) {
-                Response::error("Missing required field: {$field}", 400);
-                return;
-            }
-        }
-        
-        try {
-            // Prepare payment data
-            $paymentData = [
-                'order_id' => $input['order_id'],
-                'payment_method' => PaymentService::METHOD_RAZORPAY,
-                'amount' => $input['amount'],
-                'currency' => $input['currency'] ?? 'INR',
-                'order_number' => $input['order_number'] ?? '',
-                'customer_id' => $user['id'],
-                'customer_name' => $user['first_name'] . ' ' . $user['last_name'],
-                'customer_email' => $user['email'],
-                'customer_phone' => $user['phone'] ?? ''
-            ];
-            
-            // Create payment
-            $payment = $this->paymentService->createPayment($paymentData);
-            
-            Response::success([
-                'payment_id' => $payment['id'],
-                'razorpay_order_id' => $payment['razorpay_order_id'],
-                'payment_options' => $payment['payment_options'],
-                'amount' => $payment['amount'],
+        $user = AuthMiddleware::authenticate();
+        $payment = $this->paymentService->createPayment([
+            'order_id' => $input['order_id'] ?? null,
+            'customer_id' => $user['id'],
+            'payment_method' => 'razorpay'
+        ]);
+        Response::success('Payment order created', [
+            'payment_order' => [
+                'id' => $payment['razorpay_order_id'],
                 'currency' => $payment['currency'],
-                'status' => $payment['status']
-            ], 'Razorpay payment created successfully');
-            
-        } catch (Exception $e) {
-            Logger::error('Failed to create Razorpay payment', [
-                'user_id' => $user['id'],
-                'order_id' => $input['order_id'],
-                'error' => $e->getMessage()
-            ]);
-            Response::error($e->getMessage(), 400);
-        }
+                'amount' => (int)round($payment['amount'] * 100)
+            ],
+            'razorpay_key' => env('RAZORPAY_KEY_ID')
+        ]);
     }
-    
-    /**
-     * Verify Razorpay payment
-     * POST /api/payments/razorpay/verify
-     */
+
     public function verifyRazorpayPayment() {
-        // Authenticate user
-        $user = AuthMiddleware::authenticate();
-        
-        // Get request data
         $input = json_decode(file_get_contents('php://input'), true);
-        
-        if (!$input) {
-            Response::error('Invalid JSON input', 400);
-            return;
-        }
-        
-        // Validate required fields
-        $required = ['razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature'];
-        foreach ($required as $field) {
-            if (!isset($input[$field]) || empty($input[$field])) {
-                Response::error("Missing required field: {$field}", 400);
-                return;
-            }
-        }
-        
-        try {
-            // Verify payment
-            $result = $this->paymentService->verifyRazorpayPayment($input);
-            
-            if ($result['success']) {
-                Response::success([
-                    'payment_id' => $result['payment_id'],
-                    'amount' => $result['amount'],
-                    'status' => $result['status'],
-                    'verified' => true
-                ], 'Payment verified successfully');
-            } else {
-                Response::error('Payment verification failed', 400);
-            }
-            
-        } catch (Exception $e) {
-            Logger::error('Payment verification failed', [
-                'user_id' => $user['id'],
-                'razorpay_order_id' => $input['razorpay_order_id'],
-                'error' => $e->getMessage()
-            ]);
-            Response::error($e->getMessage(), 400);
-        }
+        $input['customer_id'] = AuthMiddleware::authenticate()['id'];
+        $result = $this->paymentService->verifyRazorpayPayment($input);
+        Response::success('Payment verified', $result);
     }
-    
-    /**
-     * Create COD payment
-     * POST /api/payments/cod
-     */
+
+    // COD is recorded in the order transaction. Retries only read the saved order.
     public function createCODPayment() {
-        // Authenticate user
-        $user = AuthMiddleware::authenticate();
-        
-        // Get request data
         $input = json_decode(file_get_contents('php://input'), true);
-        
-        if (!$input) {
-            Response::error('Invalid JSON input', 400);
-            return;
+        $user = AuthMiddleware::authenticate();
+        $order = (new Order())->getOrderById($input['order_id'] ?? 0);
+        if (!$order || $order['user_id'] != $user['id'] || $order['payment_method'] !== 'cod') {
+            return Response::notFound('COD order not found');
         }
-        
-        // Validate required fields
-        $required = ['order_id', 'amount'];
-        foreach ($required as $field) {
-            if (!isset($input[$field]) || empty($input[$field])) {
-                Response::error("Missing required field: {$field}", 400);
-                return;
-            }
-        }
-        
-        try {
-            // Prepare payment data
-            $paymentData = [
-                'order_id' => $input['order_id'],
-                'payment_method' => PaymentService::METHOD_COD,
-                'amount' => $input['amount'],
-                'currency' => $input['currency'] ?? 'INR',
-                'order_number' => $input['order_number'] ?? '',
-                'customer_id' => $user['id']
-            ];
-            
-            // Create COD payment
-            $payment = $this->paymentService->createPayment($paymentData);
-            
-            Response::success([
-                'payment_id' => $payment['id'],
-                'amount' => $payment['amount'],
-                'currency' => $payment['currency'],
-                'cod_charges' => $payment['cod_charges'],
-                'status' => $payment['status']
-            ], 'COD payment created successfully');
-            
-        } catch (Exception $e) {
-            Logger::error('Failed to create COD payment', [
-                'user_id' => $user['id'],
-                'order_id' => $input['order_id'],
-                'error' => $e->getMessage()
-            ]);
-            Response::error($e->getMessage(), 400);
-        }
+        Response::success('COD order', ['order' => $order]);
     }
-    
-    /**
-     * Confirm COD payment (admin only)
-     * PUT /api/payments/cod/confirm/{order_id}
-     */
+
     public function confirmCODPayment($orderId) {
         // Authenticate admin user
         $user = AuthMiddleware::authenticate();
@@ -296,11 +165,11 @@ class PaymentController {
             $result = $this->paymentService->confirmCODPayment($orderId, $input);
             
             if ($result['success']) {
-                Response::success([
+                Response::success('COD payment confirmed successfully', [
                     'payment_id' => $result['payment_id'],
                     'status' => $result['status'],
                     'confirmed' => true
-                ], 'COD payment confirmed successfully');
+                ]);
             } else {
                 Response::error('COD payment confirmation failed', 400);
             }
@@ -339,10 +208,10 @@ class PaymentController {
             $result = $this->paymentService->processWebhook($payload, $signature);
             
             if ($result['success']) {
-                Response::success([
+                Response::success('Webhook processed successfully', [
                     'event_type' => $result['event_type'],
                     'processed' => true
-                ], 'Webhook processed successfully');
+                ]);
             } else {
                 Response::error('Webhook processing failed', 400);
             }
@@ -415,7 +284,7 @@ class PaymentController {
                 }
             }
             
-            Response::success($responseData, 'Payment details retrieved successfully');
+            Response::success('Payment details retrieved successfully', $responseData);
             
         } catch (Exception $e) {
             Logger::error('Failed to get payment details', [
@@ -476,7 +345,7 @@ class PaymentController {
             
             $statistics = $this->paymentService->getPaymentStatistics($filters);
             
-            Response::success($statistics, 'Payment statistics retrieved successfully');
+            Response::success('Payment statistics retrieved successfully', $statistics);
             
         } catch (Exception $e) {
             Logger::error('Failed to get payment statistics', [
@@ -510,7 +379,7 @@ class PaymentController {
                 'timestamp' => date('Y-m-d H:i:s')
             ];
             
-            Response::success($testResults, 'Payment system test completed');
+            Response::success('Payment system test completed', $testResults);
             
         } catch (Exception $e) {
             Logger::error('Payment system test failed', [

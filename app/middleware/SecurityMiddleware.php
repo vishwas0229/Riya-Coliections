@@ -140,53 +140,26 @@ class SecurityMiddleware {
     private static function checkForAttacks() {
         $validator = getValidationService();
         
-        // Check query string
-        $queryString = $_SERVER['QUERY_STRING'] ?? '';
-        if (!empty($queryString)) {
-            if ($validator->detectSQLInjection($queryString)) {
-                Logger::security('SQL injection attempt detected in query string', [
-                    'query_string' => $queryString,
-                    'ip' => self::getClientIP()
-                ]);
-                Response::forbidden('Malicious request detected');
+        // Inspect decoded values, not URL separators or JSON punctuation.
+        $fields = $_GET;
+        $type = $_SERVER['CONTENT_TYPE'] ?? '';
+        if (str_starts_with($type, 'application/json')) {
+            $json = json_decode(file_get_contents('php://input'), true);
+            if (is_array($json)) {
+                $fields[] = $json;
+            }
+        } else {
+            $fields[] = $_POST;
+        }
+        array_walk_recursive($fields, static function ($value, $key) use ($validator) {
+            if (!is_string($value) || in_array($key, ['password','current_password','new_password'], true)) {
                 return;
             }
-            
-            if ($validator->detectXSS($queryString)) {
-                Logger::security('XSS attempt detected in query string', [
-                    'query_string' => $queryString,
-                    'ip' => self::getClientIP()
-                ]);
-                Response::forbidden('Malicious request detected');
-                return;
+            if ($validator->detectXSS($value) || $validator->detectSQLInjection($value)) {
+                Response::forbidden('Invalid input');
             }
-        }
-        
-        // Check POST data
-        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $postData = file_get_contents('php://input');
-            
-            if (!empty($postData)) {
-                if ($validator->detectSQLInjection($postData)) {
-                    Logger::security('SQL injection attempt detected in POST data', [
-                        'ip' => self::getClientIP(),
-                        'data_length' => strlen($postData)
-                    ]);
-                    Response::forbidden('Malicious request detected');
-                    return;
-                }
-                
-                if ($validator->detectXSS($postData)) {
-                    Logger::security('XSS attempt detected in POST data', [
-                        'ip' => self::getClientIP(),
-                        'data_length' => strlen($postData)
-                    ]);
-                    Response::forbidden('Malicious request detected');
-                    return;
-                }
-            }
-        }
-        
+        });
+
         // Check for path traversal
         $uri = $_SERVER['REQUEST_URI'] ?? '';
         if (preg_match('/\.\.(\/|\\\\)/', $uri)) {

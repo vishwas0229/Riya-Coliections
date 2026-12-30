@@ -31,9 +31,8 @@ async function shop(browser) {
   await page.goto('/pages/products.html');
   await page.waitForSelector('.product-card');
   await page.goto('/pages/product.html?id=1');
-  const added = page.waitForResponse(r=>r.url().endsWith('/cart/add'));
-  await page.click('#add-to-cart-btn');
-  assert.equal((await added).status(),200);
+  const [added] = await Promise.all([page.waitForResponse(r=>r.url().endsWith('/cart/add')), page.click('#add-to-cart-btn')]);
+  assert.equal(added.status(),200);
   await page.goto('/pages/cart.html');
   await page.waitForSelector('#cart-items-list .quantity-input');
   await page.reload();

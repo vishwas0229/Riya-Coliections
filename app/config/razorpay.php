@@ -320,8 +320,8 @@ class RazorpayService {
     public function verifyWebhookSignature($payload, $signature) {
         try {
             if (empty($this->config['webhook_secret'])) {
-                Logger::warning('Webhook secret not configured, skipping signature verification');
-                return true; // Allow webhook processing without signature verification
+                Logger::warning('Webhook secret not configured');
+                return false;
             }
             
             $expectedSignature = hash_hmac('sha256', $payload, $this->config['webhook_secret']);

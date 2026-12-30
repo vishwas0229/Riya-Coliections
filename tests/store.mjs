@@ -20,6 +20,8 @@ async function api(method, path, body, expected=200) {
   return json.data;
 }
 await api('GET','/health');
+await api('GET','/payments/methods');
+await api('GET','/products?page=1&per_page=12');
 sql("INSERT INTO categories(name) VALUES ('Skincare'); INSERT INTO products(name,price,stock_quantity,category_id,is_featured) VALUES ('Test Serum',250,5,1,1),('Face wash',400,1,1,0)");
 assert.equal((await api('GET','/products')).length,2);
 await api('GET','/products/featured');
@@ -40,6 +42,7 @@ const orderInput={payment_method:'cod',shipping_address_id:saved.id,items:[{prod
 const order=await api('POST','/orders',orderInput,201);
 assert.equal(order.total_amount,590);
 assert.equal(order.status,'confirmed');
+assert.equal((await api('POST','/payments/cod',{order_id:order.id})).order.id,order.id);
 assert.equal(order.payment_status,'pending');
 assert.equal((await api('POST','/orders',orderInput)).id,order.id);
 assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'),'3');
