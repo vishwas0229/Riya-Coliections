@@ -174,12 +174,12 @@ class AdminProductManager {
       
       const params = {
         page: this.currentPage,
-        limit: this.itemsPerPage,
+        per_page: this.itemsPerPage,
         ...this.currentFilters
       };
 
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/products?${new URLSearchParams(params)}`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
@@ -190,7 +190,7 @@ class AdminProductManager {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
-      const data = await response.json();
+      const data = productList(await response.json());
       
       if (data.success) {
         this.products = data.data.products;
@@ -586,7 +586,7 @@ class AdminProductManager {
       if (response.success) {
         // Handle image uploads if any
         if (this.uploadedImages.some(img => !img.existing)) {
-          await this.uploadProductImages(response.data.product.id);
+          await this.uploadProductImages(response.data.id);
         }
 
         NotificationManager.show(
@@ -613,7 +613,7 @@ class AdminProductManager {
    */
   async createProduct(productData) {
     const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/products`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -630,7 +630,7 @@ class AdminProductManager {
    */
   async updateProduct(productId, productData) {
     const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -655,7 +655,7 @@ class AdminProductManager {
     // Add image files
     newImages.forEach((img, index) => {
       if (img.file) {
-        formData.append('images', img.file);
+        formData.append('images[]', img.file);
         if (img.altText) {
           formData.append('alt_text', img.altText);
         }
@@ -669,7 +669,7 @@ class AdminProductManager {
     }
 
     const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}/images`, {
+    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}/images`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`
@@ -829,7 +829,7 @@ class AdminProductManager {
         const data = await response.json();
         if (data.success) {
           // Open product in new tab (customer view)
-          window.open(`../test-product-detail.html?id=${productId}`, '_blank');
+          window.open(`product.html?id=${productId}`, '_blank');
         }
       }
     } catch (error) {
@@ -860,7 +860,7 @@ class AdminProductManager {
 
     try {
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/products/${productId}`, {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`,

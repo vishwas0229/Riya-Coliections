@@ -139,6 +139,7 @@ class Order extends DatabaseModel {
         try {
             // Get order details
             $sql = "SELECT o.*, 
+                           sa.first_name as recipient_first, sa.last_name as recipient_last, sa.phone as recipient_phone,
                            sa.address_line1 as shipping_address_line1,
                            sa.address_line2 as shipping_address_line2,
                            sa.city as shipping_city,
@@ -245,7 +246,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $sql .= " AND o.created_at <= ?";
+                $sql .= " AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $params[] = $filters['date_to'];
             }
             
@@ -427,10 +428,11 @@ class Order extends DatabaseModel {
      */
     public function getAllOrders($filters = [], $page = 1, $perPage = 20) {
         try {
-            $sql = "SELECT o.*, u.first_name, u.last_name, u.email,
-                           COUNT(oi.id) as items_count
+            $sql = "SELECT o.*, u.first_name, u.last_name, u.email, sa.city as location,
+                           SUM(oi.quantity) as total_items, COUNT(oi.id) as items_count
                     FROM orders o
                     LEFT JOIN users u ON o.user_id = u.id
+                    LEFT JOIN addresses sa ON o.shipping_address_id = sa.id
                     LEFT JOIN order_items oi ON o.id = oi.order_id
                     WHERE 1=1";
             $params = [];
@@ -441,6 +443,10 @@ class Order extends DatabaseModel {
                 $params[] = $filters['status'];
             }
             
+            if (!empty($filters['payment_status'])) {
+                $sql .= " AND o.payment_status = ?";
+                $params[] = $filters['payment_status'];
+            }
             if (!empty($filters['payment_method'])) {
                 $sql .= " AND o.payment_method = ?";
                 $params[] = $filters['payment_method'];
@@ -452,7 +458,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $sql .= " AND o.created_at <= ?";
+                $sql .= " AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $params[] = $filters['date_to'];
             }
             
@@ -480,6 +486,10 @@ class Order extends DatabaseModel {
                 $countParams[] = $filters['status'];
             }
             
+            if (!empty($filters['payment_status'])) {
+                $countSql .= " AND o.payment_status = ?";
+                $countParams[] = $filters['payment_status'];
+            }
             if (!empty($filters['payment_method'])) {
                 $countSql .= " AND o.payment_method = ?";
                 $countParams[] = $filters['payment_method'];
@@ -491,7 +501,7 @@ class Order extends DatabaseModel {
             }
             
             if (!empty($filters['date_to'])) {
-                $countSql .= " AND o.created_at <= ?";
+                $countSql .= " AND o.created_at < DATE_ADD(?, INTERVAL 1 DAY)";
                 $countParams[] = $filters['date_to'];
             }
             
@@ -560,7 +570,7 @@ class Order extends DatabaseModel {
                     AVG(total_amount) as average_order_value,
                     COUNT(*) as completed_orders
                 FROM orders 
-                WHERE status IN ('delivered', 'completed')
+                WHERE payment_status = 'paid'
             ");
             
             $stats['revenue'] = [
@@ -1040,6 +1050,9 @@ class Order extends DatabaseModel {
         // Add address information if available
         if (isset($order['shipping_address_line1'])) {
             $sanitized['shipping_address'] = [
+                'first_name' => $order['recipient_first'],
+                'last_name' => $order['recipient_last'],
+                'phone' => $order['recipient_phone'],
                 'address_line1' => $order['shipping_address_line1'],
                 'address_line2' => $order['shipping_address_line2'],
                 'city' => $order['shipping_city'],
@@ -1078,6 +1091,8 @@ class Order extends DatabaseModel {
         // Add items count if available
         if (isset($order['items_count'])) {
             $sanitized['items_count'] = (int)$order['items_count'];
+            $sanitized['total_items'] = (int)($order['total_items'] ?? 0);
+            $sanitized['shipping_location'] = $order['location'] ?? '';
         }
         
         return $sanitized;

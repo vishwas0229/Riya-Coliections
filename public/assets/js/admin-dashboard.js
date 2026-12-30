@@ -1,3 +1,22 @@
+function adminText(value) {
+  const span = document.createElement('span');
+  span.textContent = value ?? '';
+  return span.innerHTML.replaceAll('"','&quot;').replaceAll("'",'&#39;');
+}
+
+function adminOrder(row) {
+  const user = row.user || {};
+  const items = row.items || [];
+  return {
+    ...row,
+    customer: {...user, name:[user.first_name,user.last_name].filter(Boolean).join(' ') || 'Guest'},
+    item_count: row.items_count ?? items.length,
+    order_summary: {item_count:items.length, total_quantity:items.reduce((n,item)=>n+Number(item.quantity),0), subtotal:row.subtotal},
+    shipping_address:row.shipping_address || {},
+    payment_details:row.payment || {}
+  };
+}
+
 /**
  * Admin Dashboard JavaScript
  * Handles admin dashboard functionality and navigation
@@ -43,7 +62,7 @@ class AdminDashboard {
    */
   bindEvents() {
     // Navigation links
-    document.querySelectorAll('.admin-nav-link').forEach(link => {
+    document.querySelectorAll('.admin-nav-link, .admin-card-action[data-section]').forEach(link => {
       link.addEventListener('click', (e) => this.handleNavigation(e));
     });
 
@@ -135,7 +154,15 @@ class AdminDashboard {
       const data = await response.json();
       
       if (data.success) {
-        this.dashboardData = data.data;
+        const {overview, recent_orders, top_products} = data.data;
+        this.dashboardData = {
+          orders: {total: overview.total_orders, pending: overview.pending, processing: overview.processing},
+          revenue: {total: overview.total_revenue},
+          users: {total: overview.total_customers},
+          products: {total: overview.total_products, lowStock: overview.low_stock},
+          recentOrders: recent_orders.map(row => viewFields(adminOrder(row))),
+          topProducts: top_products.map(viewFields)
+        };
         this.updateDashboardUI();
       } else {
         throw new Error(data.message || 'Failed to load dashboard data');
@@ -201,22 +228,9 @@ class AdminDashboard {
       totalProductsEl.textContent = this.formatNumber(products.total);
     }
 
-    // Update change indicators (you can calculate these based on historical data)
-    // For now, we'll use the current data to show some basic changes
-    this.updateChangeIndicator('ordersChange', orders.thisWeek, orders.total);
-    this.updateChangeIndicator('revenueChange', revenue.thisWeek, revenue.total);
-    this.updateChangeIndicator('customersChange', users.weekRegistrations, users.total);
-  }
-
-  /**
-   * Update change indicator
-   */
-  updateChangeIndicator(elementId, current, total) {
-    const element = document.getElementById(elementId);
-    if (!element || !total) return;
-
-    const percentage = total > 0 ? ((current / total) * 100).toFixed(1) : 0;
-    element.textContent = `+${percentage}%`;
+    for (const id of ['ordersChange','revenueChange','customersChange','productsChange']) {
+      document.getElementById(id)?.parentElement?.setAttribute('hidden', '');
+    }
   }
 
   /**
@@ -241,7 +255,7 @@ class AdminDashboard {
       const row = document.createElement('tr');
       row.innerHTML = `
         <td>#${order.orderNumber}</td>
-        <td>${order.customer.name}</td>
+        <td>${adminText(order.customer.name)}</td>
         <td><span class="order-status order-status--${order.status}">${order.status}</span></td>
         <td>${this.formatCurrency(order.totalAmount)}</td>
         <td>${this.formatDate(order.createdAt)}</td>
@@ -274,7 +288,7 @@ class AdminDashboard {
       item.innerHTML = `
         <div class="top-product-rank">${index + 1}</div>
         <div class="top-product-info">
-          <h4 class="top-product-name">${product.name}</h4>
+          <h4 class="top-product-name">${adminText(product.name)}</h4>
           <div class="top-product-stats">
             ${product.totalSold} sold • ${this.formatCurrency(product.totalRevenue)} revenue
           </div>
@@ -338,7 +352,7 @@ class AdminDashboard {
     }
 
     // Remove active class from current nav link
-    document.querySelectorAll('.admin-nav-link').forEach(link => {
+    document.querySelectorAll('.admin-nav-link, .admin-card-action[data-section]').forEach(link => {
       link.classList.remove('active');
     });
 

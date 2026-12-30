@@ -98,6 +98,8 @@ class AdminController {
     public function getDashboard() {
         $overview = [
             'total_orders' => (int)$this->db->fetchColumn('SELECT COUNT(*) FROM orders'),
+            'pending' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM orders WHERE status IN ('pending','confirmed')"),
+            'processing' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM orders WHERE status='processing'"),
             'total_products' => (int)$this->db->fetchColumn('SELECT COUNT(*) FROM products WHERE is_active=1'),
             'total_customers' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM users WHERE role='customer'"),
             'total_revenue' => (float)$this->db->fetchColumn("SELECT SUM(total_amount) FROM orders WHERE payment_status='paid'"),

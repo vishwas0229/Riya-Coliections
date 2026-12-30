@@ -46,6 +46,16 @@ async function shop(browser) {
   await page.waitForSelector('#order-confirmation-details .info-value');
   await page.goto('/pages/profile.html#orders');
   await page.waitForSelector('.order-number');
+  await page.goto('/pages/admin-login.html');
+  await fill({email:'buyer@example.com',password:process.env.STORE_TEST_PASSWORD});
+  await page.click('#loginBtn');
+  await page.waitForURL('**/admin-dashboard.html');
+  await page.waitForSelector('#recentOrdersBody tr td:nth-child(2)');
+  await page.click('.admin-nav-link[data-section="orders"]');
+  await page.waitForSelector('#ordersTableBody .order-number');
+  await page.locator('#ordersTableBody .order-number').first().click();
+  await page.waitForSelector('.order-detail-number');
+  await page.waitForSelector('#productsTableBody tr td:nth-child(2)', {state:'attached'});
   assert.deepEqual(errors,[]);
   console.log('Browser shopping flow passed');
 }

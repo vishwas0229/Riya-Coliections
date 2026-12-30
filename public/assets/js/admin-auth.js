@@ -176,7 +176,7 @@ class AdminAuth {
 
       if (response.ok) {
         const data = await response.json();
-        if (data.success && data.data.user && data.data.user.type === 'admin') {
+        if (data.success && data.data.user && data.data.user.role === 'admin') {
           // Token is valid and user is admin, redirect to dashboard
           window.location.href = 'admin-dashboard.html';
         }

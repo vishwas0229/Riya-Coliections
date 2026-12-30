@@ -363,6 +363,9 @@ function productList(response) {
   const products = response.data.map(productView);
   const pagination = viewFields(response.pagination || {current_page:1, total_pages:1, total:products.length});
   pagination.totalItems = pagination.total;
+  pagination.itemsPerPage = pagination.perPage ?? products.length;
+  pagination.hasPrevPage = pagination.currentPage > 1;
+  pagination.hasNextPage = pagination.currentPage < pagination.totalPages;
   return {...response, data: {products, pagination, brands: [...new Set(products.map(p=>p.brand).filter(Boolean))]}};
 }
 

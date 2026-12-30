@@ -401,7 +401,8 @@ class OrderController {
             
             Response::success('Orders retrieved successfully', [
                 'orders' => $result['orders'],
-                'pagination' => $result['pagination']
+                'pagination' => $result['pagination'],
+                'statistics' => $this->orderModel->getOrderStats()
             ]);
             
         } catch (Exception $e) {
@@ -637,6 +638,9 @@ class OrderController {
             $filters['payment_method'] = $this->request['query']['payment_method'];
         }
         
+        if (!empty($this->request['query']['payment_status'])) {
+            $filters['payment_status'] = $this->request['query']['payment_status'];
+        }
         // Date range filters
         if (!empty($this->request['query']['date_from'])) {
             $filters['date_from'] = $this->request['query']['date_from'];

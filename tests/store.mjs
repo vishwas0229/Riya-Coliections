@@ -27,7 +27,7 @@ assert.equal((await api('GET','/products')).length,2);
 await api('GET','/products/featured');
 await api('GET','/products/search?q=Serum');
 await api('GET','/categories');
-const account={first_name:'Demo',last_name:'Buyer',email:'buyer@example.com',password:'Test!1'+randomUUID()};
+const account={first_name:'Demo',last_name:'Buyer',email:'buyer@example.com',password:process.env.STORE_TEST_PASSWORD};
 const user=await api('POST','/auth/register',account,201);
 token=(await api('POST','/auth/login',account)).tokens.access_token;
 await api('GET','/auth/profile');
