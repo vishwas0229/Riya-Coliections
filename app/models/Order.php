@@ -311,7 +311,7 @@ class Order extends DatabaseModel {
      * @return bool Success status
      * @throws Exception If update fails
      */
-    public function updateOrderStatus($orderId, $status, $notes = null) {
+    public function updateOrderStatus($orderId, $status, $notes = null, $customerCancellation = false) {
         try {
             $this->beginTransaction();
             
@@ -321,11 +321,20 @@ class Order extends DatabaseModel {
             }
             
             // Get current order
-            $order = $this->find($orderId);
+            $order = $this->db->fetchOne('SELECT * FROM orders WHERE id=? FOR UPDATE', [$orderId]);
             if (!$order) {
                 throw new Exception('Order not found', 404);
             }
             
+            if ($customerCancellation && !in_array($order['status'], [self::STATUS_PENDING, self::STATUS_CONFIRMED], true)) {
+                throw new Exception('Order cannot be cancelled in current status', 409);
+            }
+            if ($order['payment_method'] === 'razorpay' && $order['payment_status'] !== 'paid' && $status !== self::STATUS_CANCELLED) {
+                throw new Exception('Online payment is still pending', 409);
+            }
+            if ($status === self::STATUS_CANCELLED && $order['payment_status'] === 'paid') {
+                throw new Exception('Review the payment before cancellation', 409);
+            }
             // Check if status change is valid
             if (!$this->isValidStatusTransition($order['status'], $status)) {
                 throw new Exception('Invalid status transition', 400);
@@ -344,6 +353,10 @@ class Order extends DatabaseModel {
             // Create status history entry
             $this->createOrderStatusHistory($orderId, $status, $notes);
             
+            if ($status === self::STATUS_CANCELLED) {
+                $this->restoreProductStock($this->getOrderItems($orderId));
+                $this->db->executeQuery("UPDATE payments SET status='cancelled', cancelled_at=NOW() WHERE order_id=? AND status='pending'", [$orderId]);
+            }
             // Handle status-specific actions
             $this->handleStatusChange($orderId, $status, $order['status']);
             
@@ -378,46 +391,9 @@ class Order extends DatabaseModel {
      * @throws Exception If cancellation fails
      */
     public function cancelOrder($orderId, $reason = null) {
-        try {
-            $this->beginTransaction();
-            
-            // Get order
-            $order = $this->find($orderId);
-            if (!$order) {
-                throw new Exception('Order not found', 404);
-            }
-            
-            // Check if order can be cancelled
-            if (!in_array($order['status'], [self::STATUS_PENDING, self::STATUS_CONFIRMED])) {
-                throw new Exception('Order cannot be cancelled in current status', 400);
-            }
-            
-            // Update order status
-            $this->updateOrderStatus($orderId, self::STATUS_CANCELLED, $reason);
-            
-            // Restore product stock
-            $orderItems = $this->getOrderItems($orderId);
-            $this->restoreProductStock($orderItems);
-            
-            $this->commit();
-            
-            Logger::info('Order cancelled', [
-                'order_id' => $orderId,
-                'reason' => $reason
-            ]);
-            
-            return true;
-            
-        } catch (Exception $e) {
-            $this->rollback();
-            Logger::error('Order cancellation failed', [
-                'order_id' => $orderId,
-                'error' => $e->getMessage()
-            ]);
-            throw $e;
-        }
+        return $this->updateOrderStatus($orderId, self::STATUS_CANCELLED, $reason, true);
     }
-    
+
     /**
      * Get all orders with pagination and filtering (admin)
      * 

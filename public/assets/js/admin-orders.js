@@ -937,32 +937,19 @@ class AdminOrdersManager {
       this.clearFormErrors(form);
 
       const token = localStorage.getItem('admin_auth_token');
-      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders/bulk-status`, {
-        method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          order_ids: Array.from(this.selectedOrders),
-          status: formData.get('status'),
-          notes: formData.get('notes')
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        if (data.details) {
-          this.showFormErrors(form, data.details);
-        } else {
-          throw new Error(data.error || 'Failed to update orders');
-        }
-        return;
+      const errors = [];
+      let successful = 0;
+      for (const id of this.selectedOrders) {
+        const result = await fetch(`${API_CONFIG.BASE_URL}/orders/${id}/status`, {
+          method: 'PUT',
+          headers: {Authorization: `Bearer ${token}`, 'Content-Type':'application/json'},
+          body: JSON.stringify({status:formData.get('status'), notes:formData.get('notes')})
+        });
+        if (result.ok) successful++;
+        else errors.push(id);
       }
+      const summary = {successful_updates:successful, failed_updates:errors.length};
 
-      const { results, errors, summary } = data;
-      
       if (errors && errors.length > 0) {
         NotificationManager.show(
           `Bulk update completed with ${summary.successful_updates} successes and ${summary.failed_updates} errors`, 
@@ -997,18 +984,23 @@ class AdminOrdersManager {
         ...this.filters, date_from:this.filters.start_date, date_to:this.filters.end_date
       });
 
-      const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders/export?${queryParams}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
+      const columns = ['order_number','created_at','status','payment_method','payment_status','total_amount','currency'];
+      const rows = [columns.join(',')];
+      let pages = 1;
+      for (let page = 1; page <= pages; page++) {
+        queryParams.set('page',page);
+        queryParams.set('per_page',100);
+        const response = await fetch(`${API_CONFIG.BASE_URL}/admin/orders?${queryParams}`, {
+          headers: {Authorization: `Bearer ${token}`}
+        });
+        if (!response.ok) throw new Error('Unable to export orders');
+        const {data} = await response.json();
+        pages = data.pagination.total_pages;
+        for (const row of data.orders) {
+          rows.push(columns.map(key => '"' + String(row[key] ?? '').replaceAll('"','""') + '"').join(','));
         }
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-
-      // Download the file
-      const blob = await response.blob();
+      const blob = new Blob([rows.join('\r\n')], {type:'text/csv;charset=utf-8'});
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

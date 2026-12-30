@@ -22,3 +22,4 @@ fi
 if [[ ${RUN_BROWSER:-} == 1 ]]; then
     node tests/browser.cjs
 fi
+php tests/payment-flow.php
