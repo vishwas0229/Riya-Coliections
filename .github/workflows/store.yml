@@ -24,13 +24,15 @@ jobs:
       - name: Check syntax
         run: |
           find public app deployment database tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          bash -n deployment/scripts/deploy.sh
+          bash deployment/scripts/deploy.sh --dry-run staging
           node tests/links.mjs
           find public -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
       - name: Test a fresh store
         run: |
           sudo systemctl start mysql
-          mysql -uroot -proot -e 'CREATE DATABASE riya_ci CHARACTER SET utf8mb4'
+          MYSQL_PWD="$DB_PASSWORD" mysql -uroot -e 'CREATE DATABASE riya_ci CHARACTER SET utf8mb4'
           export JWT_SECRET=$(openssl rand -hex 32)
           export JWT_REFRESH_SECRET=$(openssl rand -hex 32)
           bash tests/store.sh
@@ -46,7 +48,7 @@ jobs:
             sudo apt-get install -y php-gd
           fi
           php -d memory_limit=512M database/build-thumbnails.php
-          mysql -uroot -proot -e 'CREATE DATABASE riya_demo CHARACTER SET utf8mb4'
+          MYSQL_PWD="$DB_PASSWORD" mysql -uroot -e 'CREATE DATABASE riya_demo CHARACTER SET utf8mb4'
           export DB_NAME=riya_demo
           php app/config/database/migrate.php migrate
           php database/seed-demo.php
@@ -57,3 +59,9 @@ jobs:
               $url=$item["primary_image"]["url"];
               if (!str_ends_with($url,".webp") || !is_file("public".$url)) exit(1);
             }'
+          APP_ENV=staging bash deployment/scripts/deploy.sh staging --backup
+          export MYSQL_PWD="$DB_PASSWORD"
+          mysql -uroot -e 'CREATE DATABASE riya_restore CHARACTER SET utf8mb4'
+          mysql -uroot riya_restore < storage/backups/pre-deploy-staging-*/database.sql
+          test "$(mysql -uroot -N riya_restore -e 'SELECT COUNT(*) FROM products')" = 44
+          echo 'Restored all 44 demo products in a separate database'

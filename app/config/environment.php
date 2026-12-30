@@ -174,9 +174,9 @@ function getDatabaseConfig() {
  */
 function getJWTConfig() {
     return config('security.jwt', [
-        'secret' => env('JWT_SECRET', 'fallback_secret_change_in_production'),
+        'secret' => env('JWT_SECRET'),
         'expires_in' => env('JWT_EXPIRES_IN', '24h'),
-        'refresh_secret' => env('JWT_REFRESH_SECRET', 'fallback_refresh_secret'),
+        'refresh_secret' => env('JWT_REFRESH_SECRET'),
         'refresh_expires_in' => env('JWT_REFRESH_EXPIRES_IN', '7d'),
         'issuer' => env('JWT_ISSUER', 'riya-collections'),
         'audience' => env('JWT_AUDIENCE', 'riya-collections-users')

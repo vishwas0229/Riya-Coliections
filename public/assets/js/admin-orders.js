@@ -275,6 +275,9 @@ class AdminOrdersManager {
             <button class="action-btn action-btn--view" title="View Details" data-action="view" data-order-id="${order.id}">
               <i class="ri-eye-line"></i>
             </button>
+            ${order.payment_method === 'cod' && order.status === 'delivered' && order.payment_status === 'pending' ? `
+              <button class="action-btn" data-action="collect" data-order-id="${order.id}">Record cash</button>
+            ` : ''}
             <button class="action-btn action-btn--status" title="Update Status" data-action="status" data-order-id="${order.id}">
               <i class="ri-edit-line"></i>
             </button>
@@ -316,7 +319,7 @@ class AdminOrdersManager {
     });
 
     // Action buttons
-    document.querySelectorAll('.action-btn').forEach(btn => {
+    document.querySelectorAll('#ordersTableBody .action-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const action = e.currentTarget.dataset.action;
         const orderId = parseInt(e.currentTarget.dataset.orderId);
@@ -325,12 +328,29 @@ class AdminOrdersManager {
           case 'view':
             this.showOrderDetail(orderId);
             break;
+          case 'collect':
+            this.recordCash(orderId);
+            break;
           case 'status':
             this.showOrderStatusModal(orderId);
             break;
         }
       });
     });
+  }
+
+  async recordCash(orderId) {
+    if (!confirm('Confirm you received the full order amount in cash?')) return;
+    try {
+      const response = await fetch(`${API_CONFIG.BASE_URL}/payments/cod/confirm/${orderId}`, {
+        method: 'PUT', headers: {Authorization:'Bearer ' + localStorage.getItem('admin_auth_token')}
+      });
+      if (!response.ok) throw new Error('Could not record cash collection');
+      await this.loadOrders();
+      NotificationManager.show('Cash collection recorded', 'success');
+    } catch (error) {
+      NotificationManager.show(error.message, 'error');
+    }
   }
 
   /**

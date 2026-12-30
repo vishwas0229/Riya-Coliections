@@ -8,6 +8,7 @@
 !/storage/credentials/.htaccess
 /storage/cache/
 /storage/logs/
+/storage/backups/
 /logs/
 /public/uploads/
 /public/assets/thumbnails/

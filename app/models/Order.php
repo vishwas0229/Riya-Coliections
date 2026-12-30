@@ -728,7 +728,7 @@ class Order extends DatabaseModel {
      * @return array|null Payment details
      */
     private function getOrderPayment($orderId) {
-        $sql = "SELECT id,order_id,payment_method,amount,currency,status,created_at FROM payments 
+        $sql = "SELECT id,order_id,payment_method,amount,currency,status,created_at FROM payments
                 WHERE order_id = ? 
                 ORDER BY created_at DESC 
                 LIMIT 1";

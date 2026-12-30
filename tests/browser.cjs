@@ -51,6 +51,8 @@ async function shop(browser) {
   await page.waitForSelector('#order-confirmation-details .info-value');
   await page.goto('/pages/profile.html#orders');
   await page.waitForSelector('.order-number');
+  await page.locator('.order-actions button').first().click();
+  await page.waitForSelector('#order-detail-modal.active .order-totals');
   await page.goto('/pages/admin-login.html');
   await fill({email:'buyer@example.com',password:process.env.STORE_TEST_PASSWORD});
   await page.click('#loginBtn');
