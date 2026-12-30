@@ -93,7 +93,19 @@ class OrderController {
             if ($key !== null) {
                 $previous = $this->orderModel->first(['user_id' => $user['id'], 'checkout_key' => $key]);
                 if ($previous) {
-                    return Response::success('Order already saved', $this->orderModel->getOrderById($previous['id']));
+                    $order = $this->orderModel->getOrderById($previous['id']);
+                    $items = static function (array $rows): array {
+                        $pairs = array_map(static fn($item) => [(int)($item['product_id'] ?? 0), (int)($item['quantity'] ?? 0)], $rows);
+                        sort($pairs);
+                        return $pairs;
+                    };
+                    if (!$order || $order['status'] === 'cancelled' ||
+                        $previous['payment_method'] !== $input['payment_method'] ||
+                        (int)$previous['shipping_address_id'] !== (int)$input['shipping_address_id'] ||
+                        $items($order['items']) !== $items($input['items'])) {
+                        throw new RuntimeException('Checkout changed. Start a new checkout.', 409);
+                    }
+                    return Response::success('Order already saved', $order);
                 }
             }
             // Prepare order data

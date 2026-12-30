@@ -30,6 +30,8 @@ async function shop(browser) {
   await page.waitForFunction(()=>!!localStorage.riya_auth_token);
   await page.goto('/pages/products.html');
   await page.waitForSelector('.product-card');
+  await page.fill('#page-search-input','Serum');
+  await page.waitForFunction(() => document.querySelectorAll('.product-card').length === 1 && document.querySelector('.product-card').textContent.includes('Serum'));
   await page.goto('/pages/product.html?id=1');
   await page.click('#wishlist-btn');
   await page.goto('/pages/wishlist.html');
@@ -45,6 +47,7 @@ async function shop(browser) {
   await page.waitForURL('**/checkout.html');
   await fill({...buyer,addressLine1:'Test Road',city:'Delhi',postalCode:'110001'});
   await page.selectOption('#state','Delhi');
+  await page.locator('#save-address').evaluate(el=>el.click());
   await page.click('#continue-to-payment');
   await page.click('#continue-to-review');
   await page.click('#place-order-btn');
@@ -53,6 +56,13 @@ async function shop(browser) {
   await page.waitForSelector('.order-number');
   await page.locator('.order-actions button').first().click();
   await page.waitForSelector('#order-detail-modal.active .order-totals');
+  await page.goto('/pages/product.html?id=1');
+  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/cart/add')), page.click('#add-to-cart-btn')]);
+  await page.goto('/pages/checkout.html');
+  await page.click('.address-card .select-address-btn');
+  await page.click('#continue-to-payment');
+  await page.click('#continue-to-review');
+  await page.waitForSelector('#place-order-btn');
   await page.goto('/pages/admin-login.html');
   await fill({email:'buyer@example.com',password:process.env.STORE_TEST_PASSWORD});
   await page.click('#loginBtn');

@@ -19,7 +19,7 @@ class AddressController {
         foreach ($body as $key => $value) {
             $field = strtolower(preg_replace('/[A-Z]/', '_$0', $key));
             if (in_array($field, ['first_name', 'last_name', 'type', 'address_line1', 'address_line2',
-                'phone', 'city', 'state', 'country', 'postal_code', 'is_default'], true)) {
+                'phone', 'city', 'state', 'country', 'postal_code', 'is_default', 'is_saved'], true)) {
                 $fields[$field] = $value;
             }
         }
@@ -38,7 +38,7 @@ class AddressController {
 
     public function update($id) {
         $address = $this->model->getAddressById($id);
-        if (!$address || $address['user_id'] !== $this->userId) {
+        if (!$address || !$address['is_saved'] || $address['user_id'] !== $this->userId) {
             return Response::notFound('Address not found');
         }
         $updated = $this->model->updateAddress($id, $this->fields() + $address);

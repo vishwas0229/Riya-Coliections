@@ -251,6 +251,7 @@ class CheckoutPage {
           const defaultAddress = this.savedAddresses.find(addr => addr.isDefault);
           if (defaultAddress) {
             this.shippingAddress = defaultAddress;
+            this.elements.addressForm.style.display = "none";
           }
         }
       }
@@ -417,7 +418,7 @@ class CheckoutPage {
    */
   async validateShippingAndContinue() {
     // If saved address is selected, continue
-    if (this.shippingAddress) {
+    if (this.shippingAddress?.id && this.elements.addressForm.style.display === "none") {
       this.goToStep(2);
       return;
     }
@@ -444,35 +445,7 @@ class CheckoutPage {
       type: addressData.addressType || 'home'
     };
     
-    // Save address if requested and user is authenticated
-    if (addressData.saveAddress && isAuthenticated()) {
-      try {
-        const addressToSave = {
-          firstName: this.shippingAddress.firstName,
-          lastName: this.shippingAddress.lastName,
-          phone: this.shippingAddress.phone,
-          addressLine1: this.shippingAddress.addressLine1,
-          addressLine2: this.shippingAddress.addressLine2,
-          city: this.shippingAddress.city,
-          state: this.shippingAddress.state,
-          postalCode: this.shippingAddress.postalCode,
-          type: this.shippingAddress.type || 'home',
-          isDefault: false
-        };
-        
-        const response = await ApiService.addresses.create(addressToSave);
-        if (response.success) {
-          this.showSuccess('Address saved successfully');
-          // Add the new address to saved addresses
-          this.shippingAddress = response.data.address;
-          this.savedAddresses.push(response.data.address);
-        }
-      } catch (error) {
-        console.error('Error saving address:', error);
-        // Continue anyway
-      }
-    }
-    
+    this.shippingAddress.isSaved = Boolean(addressData.saveAddress);
     this.goToStep(2);
   }
   
@@ -905,7 +878,8 @@ class CheckoutPage {
           state: this.shippingAddress.state,
           postalCode: this.shippingAddress.postalCode,
           type: this.shippingAddress.type || 'home',
-          isDefault: false
+          isDefault: false,
+          isSaved: this.shippingAddress.isSaved
         });
         
         if (addressResponse.success) {
@@ -983,7 +957,7 @@ class CheckoutPage {
         },
         modal: {
           ondismiss: () => {
-            this.showError('Payment cancelled. Please try again.');
+            this.showError('Payment window closed. Retry here or cancel the pending order in order history.');
           }
         }
       };
