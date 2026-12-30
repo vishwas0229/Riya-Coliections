@@ -53,6 +53,8 @@ async function shop(browser) {
   await page.selectOption('#state','Delhi');
   await page.locator('#save-address').evaluate(el=>el.click());
   await page.click('#continue-to-payment');
+  assert.equal(await page.locator('input[name="paymentMethod"]').count(),1);
+  assert.equal(await page.locator('input[name="paymentMethod"]:checked').inputValue(),'cod');
   await page.click('#continue-to-review');
   await page.click('#place-order-btn');
   await page.waitForSelector('#order-confirmation-details .info-value');
@@ -65,6 +67,8 @@ async function shop(browser) {
   await page.goto('/pages/checkout.html');
   await page.click('.address-card .select-address-btn');
   await page.click('#continue-to-payment');
+  assert.equal(await page.locator('input[name="paymentMethod"]').count(),1);
+  assert.equal(await page.locator('input[name="paymentMethod"]:checked').inputValue(),'cod');
   await page.click('#continue-to-review');
   await page.waitForSelector('#place-order-btn');
   await page.goto('/pages/admin-login.html');

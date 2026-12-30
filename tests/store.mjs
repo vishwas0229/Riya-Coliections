@@ -21,7 +21,7 @@ async function api(method, path, body, expected=200) {
   return json.data;
 }
 await api('GET','/health');
-await api('GET','/payments/methods');
+assert.deepEqual(Object.keys(await api('GET','/payments/methods')),['cod']);
 await api('GET','/products?page=1&per_page=12');
 sql("INSERT INTO categories(name) VALUES ('Skincare'); INSERT INTO products(name,price,stock_quantity,category_id,is_featured) VALUES ('Test Serum',250,5,1,1),('Face wash',400,1,1,0)");
 assert.equal((await api('GET','/products')).length,2);
@@ -53,6 +53,9 @@ assert.equal((await api('GET','/addresses')).addresses.length,1);
 await api('POST','/addresses',{...address,isDefault:false,isSaved:false},201);
 assert.equal((await api('GET','/addresses')).addresses.length,1);
 const orderInput={payment_method:'cod',shipping_address_id:saved.id,items:[{product_id:1,quantity:2}],checkout_key:randomUUID()};
+await api('POST','/orders',{...orderInput,payment_method:'razorpay'},422);
+await api('POST','/payments/razorpay/create',{},404);
+assert.equal(sql('SELECT COUNT(*) FROM orders'),'0');
 const order=await api('POST','/orders',orderInput,201);
 assert.equal(order.total_amount,590);
 await api('POST','/orders',{...orderInput,items:[{product_id:1,quantity:1}]},409);
@@ -99,3 +102,31 @@ await api('GET','/products/'+draft.id+'/images',undefined,404);
 assert.equal((await api('GET','/products?sort=price_desc&category_id=1'))[0].name,'Face wash');
 await api('PUT','/admin/products/1',{price:290});
 assert.equal((await api('GET','/products/1')).price,290);
+
+const readMail=()=>readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line));
+async function waitUntil(fn) {
+  for(let i=0;i<100;i++) {
+    if(fn()) return;
+    await new Promise(r=>setTimeout(r,150));
+  }
+  throw new Error('Expected local SMTP delivery did not arrive');
+}
+await waitUntil(()=>sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL')==='14');
+for(const to of [account.email,'orders@example.test']) {
+  const received=readMail().filter(m=>m.to===to && m.body.includes(order.order_number));
+  assert.equal(received.filter(m=>m.body.includes('is confirmed.')).length,1);
+  assert.ok(received.some(m=>m.body.includes('Cash payment received')));
+}
+console.log('SMTP confirmation, owner copies, status changes and COD receipt passed');
+await api('POST','/auth/forgot-password',{email:account.email},202);
+const reset=()=>readMail().find(m=>m.to===account.email && m.body.includes('#reset='));
+await waitUntil(reset);
+const resetInput={token:reset().body.match(/#reset=([a-f0-9]{64})/)[1],password:'Test!1'+randomUUID()};
+await api('POST','/auth/reset-password',resetInput);
+await api('POST','/auth/reset-password',resetInput,400);
+await api('GET','/auth/profile',undefined,401);
+await api('POST','/auth/login',{email:account.email,password:resetInput.password});
+await api('POST','/auth/forgot-password',{email:account.email},202);
+await waitUntil(()=>readMail().filter(m=>m.body.includes('#reset=')).length===2);
+const restore=readMail().filter(m=>m.body.includes('#reset=')).at(-1);
+await api('POST','/auth/reset-password',{token:restore.body.match(/#reset=([a-f0-9]{64})/)[1],password:account.password});

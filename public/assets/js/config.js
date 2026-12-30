@@ -12,7 +12,7 @@ let configLoadPromise = null;
 
 // Default/Fallback API Configuration
 const DEFAULT_API_CONFIG = {
-  // Base URL for the backend API (PHP Backend) - Updated for integrated structure
+  // Base URL for the backend API (Node.js backend) - Updated for integrated structure
   BASE_URL: '/api',
   
   // API Endpoints
@@ -78,8 +78,6 @@ const DEFAULT_API_CONFIG = {
     
     // Payments
     PAYMENTS: {
-      RAZORPAY_CREATE: '/payments/razorpay/create',
-      RAZORPAY_VERIFY: '/payments/razorpay/verify',
       COD: '/payments/cod'
     }
   },
@@ -235,7 +233,6 @@ const DEFAULT_FEATURES = {
   
   // Payment methods
   PAYMENT_METHODS: {
-    RAZORPAY: true,
     COD: true,
     WALLET: false
   },
@@ -531,7 +528,7 @@ const CONFIG_UTILS = {
   
   /**
    * Check if feature is enabled (supports dot notation)
-   * @param {string} feature - Feature name (e.g., 'PAYMENT_METHODS.RAZORPAY')
+   * @param {string} feature - Feature name (e.g., 'PAYMENT_METHODS.COD')
    * @returns {boolean} Feature status
    */
   isFeatureEnabled(feature) {

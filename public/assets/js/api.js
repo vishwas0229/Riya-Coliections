@@ -834,24 +834,6 @@ const ApiService = {
   // Payments API
   payments: {
     /**
-     * Create Razorpay payment
-     * @param {Object} paymentData - Payment data
-     * @returns {Promise<Object>} Payment response
-     */
-    async createRazorpay(paymentData) {
-      return api.post(API_CONFIG.ENDPOINTS.PAYMENTS.RAZORPAY_CREATE, paymentData);
-    },
-
-    /**
-     * Verify Razorpay payment
-     * @param {Object} verificationData - Verification data
-     * @returns {Promise<Object>} Verification response
-     */
-    async verifyRazorpay(verificationData) {
-      return api.post(API_CONFIG.ENDPOINTS.PAYMENTS.RAZORPAY_VERIFY, verificationData);
-    },
-
-    /**
      * Process COD payment
      * @param {Object} orderData - Order data
      * @returns {Promise<Object>} COD response
