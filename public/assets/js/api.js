@@ -873,3 +873,38 @@ window.isAuthenticated = () => {
 window.getCurrentUser = () => {
   return CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA);
 };
+
+// Browser-local product IDs only. Switching accounts switches the list.
+const Wishlist = {
+  key() {
+    const id = getCurrentUser()?.id;
+    return isAuthenticated() && id ? 'riya_wishlist_' + id : null;
+  },
+  ids() {
+    try {
+      const ids = this.key() && JSON.parse(localStorage.getItem(this.key()));
+      return Array.isArray(ids) ? ids.filter(Number.isSafeInteger) : [];
+    } catch { return []; }
+  },
+  renderButton(id, button) {
+    const active = this.ids().includes(Number(id));
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-label', active ? 'Remove from wishlist' : 'Save to wishlist');
+    const icon = button.querySelector('i');
+    if (icon) icon.className = active ? 'ri-heart-fill' : 'ri-heart-line';
+  },
+  toggle(id, button) {
+    if (!this.key()) return window.NotificationManager.show('Sign in to save products', 'warning');
+    const ids = this.ids();
+    const number = Number(id);
+    const remove = ids.includes(number);
+    try {
+      localStorage.setItem(this.key(), JSON.stringify(remove ? ids.filter(x => x !== number) : [...ids,number]));
+      this.renderButton(id, button);
+      window.NotificationManager.show(remove ? 'Removed from wishlist' : 'Saved in this browser', 'success');
+    } catch {
+      window.NotificationManager.show('Could not save wishlist in this browser', 'error');
+    }
+  }
+};

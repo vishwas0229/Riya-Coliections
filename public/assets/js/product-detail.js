@@ -81,6 +81,7 @@ class ProductDetailPage {
     // Wishlist button
     const wishlistBtn = DOMUtils.getId('wishlist-btn');
     if (wishlistBtn) {
+      Wishlist.renderButton(this.productId, wishlistBtn);
       DOMUtils.addEventListener(wishlistBtn, 'click', () => {
         this.toggleWishlist();
       });
@@ -503,7 +504,7 @@ class ProductDetailPage {
     if (!this.images || this.images.length === 0) {
       // Use placeholder if no images
       this.images = [{
-        url: '../assets/placeholder.jpg',
+        url: '/assets/logo.svg',
         altText: this.product.name,
         isPrimary: true
       }];
@@ -834,24 +835,8 @@ class ProductDetailPage {
   /**
    * Toggle wishlist
    */
-  async toggleWishlist() {
-    const wishlistBtn = DOMUtils.getId('wishlist-btn');
-    
-    if (!isAuthenticated()) {
-      this.showNotification('Please log in to manage wishlist', 'warning');
-      return;
-    }
-
-    if (wishlistBtn) {
-      const isActive = wishlistBtn.classList.contains('active');
-      wishlistBtn.classList.toggle('active');
-      
-      // TODO: Implement wishlist API calls
-      this.showNotification(
-        isActive ? 'Removed from wishlist' : 'Added to wishlist', 
-        'success'
-      );
-    }
+  toggleWishlist() {
+    Wishlist.toggle(this.productId, DOMUtils.getId("wishlist-btn"));
   }
 
   /**
@@ -1023,7 +1008,7 @@ class ProductDetailPage {
     return `
       <div class="product-card" data-product-id="${product.id}">
         <div class="product-card__image-container">
-          <img src="${product.primaryImage || '../assets/placeholder.jpg'}" 
+          <img src="${product.primaryImage || '/assets/logo.svg'}"
                alt="${product.name}" 
                class="product-card__image"
                loading="lazy">

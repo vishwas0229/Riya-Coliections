@@ -432,7 +432,7 @@ class Navigation {
 
     const suggestionsHTML = products.map(product => `
       <div class="search-suggestion" data-product-id="${product.id}">
-        <img src="${product.primaryImage || 'assets/placeholder.jpg'}" 
+        <img src="${product.primaryImage || '/assets/logo.svg'}"
              alt="${product.name}" 
              class="search-suggestion__image">
         <div class="search-suggestion__content">

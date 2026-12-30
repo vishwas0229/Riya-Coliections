@@ -496,10 +496,10 @@ class ProfileManager {
         ${itemsPreview.length > 0 ? `
         <div class="order-items">
           ${itemsPreview.map(item => `
-            <img src="${item.image_url || '../assets/placeholder.jpg'}" 
+            <img src="${item.image_url || '/assets/logo.svg'}"
                  alt="${item.product_name}" 
                  class="order-item-image"
-                 onerror="this.src='../assets/placeholder.jpg'">
+                 onerror="this.src='/assets/logo.svg'">
           `).join('')}
           ${items.length > 3 ? `<span class="more-items">+${items.length - 3} more</span>` : ''}
         </div>
@@ -628,10 +628,10 @@ class ProfileManager {
             <div class="order-items-list">
               ${items.map(item => `
                 <div class="order-item-detail">
-                  <img src="${item.image_url || '../assets/placeholder.jpg'}" 
+                  <img src="${item.image_url || '/assets/logo.svg'}"
                        alt="${item.product_name}" 
                        class="item-image"
-                       onerror="this.src='../assets/placeholder.jpg'">
+                       onerror="this.src='/assets/logo.svg'">
                   <div class="item-info">
                     <h6>${item.product_name}</h6>
                     <p>Quantity: ${item.quantity}</p>

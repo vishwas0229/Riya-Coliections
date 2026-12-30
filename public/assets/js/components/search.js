@@ -328,7 +328,7 @@ class Search {
     return `
       <div class="search-suggestion" data-product-id="${product.id}">
         <div class="search-suggestion__image">
-          <img src="${product.primaryImage || 'assets/placeholder.jpg'}" 
+          <img src="${product.primaryImage || '/assets/logo.svg'}"
                alt="${product.name}" 
                loading="lazy">
         </div>

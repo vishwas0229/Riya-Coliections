@@ -24,6 +24,7 @@ jobs:
       - name: Check syntax
         run: |
           find public app deployment tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          node tests/links.mjs
           find public -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.55.0
       - name: Test a fresh store

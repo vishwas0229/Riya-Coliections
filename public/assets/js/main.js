@@ -485,7 +485,7 @@ class RiyaCollections {
         <a href="/pages/profile.html" class="nav__user-link">
           <i class="ri-user-line"></i> ${userData.firstName}
         </a>
-        <a href="/pages/orders.html" class="nav__user-link">
+        <a href="/pages/profile.html#orders" class="nav__user-link">
           <i class="ri-file-list-line"></i> My Orders
         </a>
         <a href="/pages/wishlist.html" class="nav__user-link">

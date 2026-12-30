@@ -9,8 +9,12 @@ if ($path === '/') {
     readfile(__DIR__ . '/index.html');
     return;
 }
-$pages = ['products','product','cart','checkout','profile','orders','login','register','admin'];
+$pages = ['products','product','cart','checkout','profile','help','wishlist','login','register','admin'];
 $slug = trim($path, '/');
+if (in_array($slug, ['orders','pages/orders.html'], true)) {
+    header('Location: /pages/profile.html#orders');
+    return;
+}
 if (in_array($slug, $pages, true)) {
     $page = $slug === 'admin' ? 'admin-login' : $slug;
     $query = $_SERVER['QUERY_STRING'] ?? '';

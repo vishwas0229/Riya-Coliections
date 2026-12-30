@@ -1,0 +1,9 @@
+body { margin: 0 auto; max-width: 48rem; padding: 1rem 5vw 4rem; font: 1rem/1.6 system-ui,sans-serif; color: #33232d; }
+header, nav, li { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+header, li { border-bottom:1px solid #ebdce3; padding:1rem 0; }
+a, button { color:#922257; text-underline-offset:.25rem; }
+h1, h2 { font-family:Georgia,serif; line-height:1.2; margin-top:2rem; }
+h1 { font-size:2.6rem; }
+ul { padding:0; }
+button { font:inherit; border:1px solid; border-radius:.45rem; padding:.35rem .8rem; background:white; cursor:pointer; }
+section:target { padding:.2rem 1rem; background:#fff6fa; }

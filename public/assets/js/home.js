@@ -193,7 +193,7 @@ class HomePage {
       
       return response;
     } catch (error) {
-      console.error('Error loading categories:', error);
+      this.categoryLoadFailed = true;
       this.categories = [];
       this.renderCategories(); // This will show empty state
       throw error;
@@ -219,7 +219,7 @@ class HomePage {
       
       return response;
     } catch (error) {
-      console.error('Error loading featured products:', error);
+      this.productLoadFailed = true;
       this.featuredProducts = [];
       this.renderFeaturedProducts(); // This will show empty state
       throw error;
@@ -238,8 +238,8 @@ class HomePage {
         <div class="categories__empty brand-card">
           <div class="brand-pattern">
             <i class="ri-shopping-bag-line brand-icon brand-icon--large"></i>
-            <h3 class="brand-title">No Categories Available</h3>
-            <p class="brand-text">Categories will appear here once they are added.</p>
+            <h3 class="brand-title">${this.categoryLoadFailed ? "Unable to load categories" : "No categories yet"}</h3>
+            <p class="brand-text">${this.categoryLoadFailed ? "Refresh the page to try again." : "Categories will appear here once they are added."}</p>
           </div>
         </div>
       `;
@@ -264,7 +264,7 @@ class HomePage {
            data-category-id="${category.id}"
            style="animation-delay: ${index * 0.1}s">
         <div class="category__image lazy-image-container">
-          <img loading="lazy" src="${category.imageUrl || `assets/categories/${category.name.replace(/\s+/g, '_')}.png`}" 
+          <img loading="lazy" src="${category.imageUrl || APP_CONFIG.IMAGES.PLACEHOLDER}"
                alt="${category.name}" 
                class="category__img responsive-image"
                data-width="400"
@@ -309,7 +309,7 @@ class HomePage {
     if (filteredProducts.length === 0) {
       carousel.innerHTML = `
         <div class="featured__empty">
-          <p>No products available in this category.</p>
+          <p>${this.productLoadFailed ? "Unable to load products. Refresh the page to try again." : "No products available in this category."}</p>
         </div>
       `;
       return;
@@ -318,7 +318,7 @@ class HomePage {
     const productsHTML = filteredProducts.map(product => `
       <div class="product__card" data-product-id="${product.id}">
         <div class="product__image lazy-image-container">
-          <img loading="lazy" src="${product.primaryImage || 'assets/placeholder.jpg'}" 
+          <img loading="lazy" src="${product.primaryImage || '/assets/logo.svg'}"
                alt="${product.name}" 
                class="product__img"
                data-width="300"
@@ -326,15 +326,12 @@ class HomePage {
           ${product.isNew ? '<span class="product__badge product__badge--new">New</span>' : ''}
           ${product.isOnSale ? '<span class="product__badge product__badge--sale">Sale</span>' : ''}
           <div class="product__actions">
-            <button class="product__action-btn" title="Add to Wishlist">
+            <button class="product__action-btn" data-save-id="${product.id}" aria-label="Save to wishlist">
               <i class="ri-heart-line"></i>
             </button>
-            <button class="product__action-btn" title="Quick View">
+            <a href="/pages/product.html?id=${product.id}" class="product__action-btn" title="View product">
               <i class="ri-eye-line"></i>
-            </button>
-            <button class="product__action-btn" title="Compare">
-              <i class="ri-scales-line"></i>
-            </button>
+            </a>
           </div>
         </div>
         <div class="product__content">
@@ -360,6 +357,10 @@ class HomePage {
     `).join('');
 
     carousel.innerHTML = productsHTML;
+    carousel.querySelectorAll('[data-save-id]').forEach(button => {
+      Wishlist.renderButton(button.dataset.saveId, button);
+      button.addEventListener('click', () => Wishlist.toggle(button.dataset.saveId, button));
+    });
     this.resetCarouselPosition();
     
     // Refresh lazy loading for new images

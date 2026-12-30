@@ -481,7 +481,7 @@ class Product extends DatabaseModel {
                     LEFT JOIN categories c ON p.category_id = c.id
                     LEFT JOIN product_images pi ON p.id = pi.product_id AND pi.is_primary = 1
                     WHERE p.is_active = 1 AND p.stock_quantity > 0
-                    ORDER BY p.created_at DESC
+                    ORDER BY p.is_featured DESC, p.created_at DESC, p.id DESC
                     LIMIT ?";
             
             $products = $this->db->fetchAll($sql, [(int)$limit]);

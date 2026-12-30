@@ -463,7 +463,7 @@ class Cart {
         ${this.cartData.items.map(item => `
           <div class="cart-item" data-product-id="${item.productId}">
             <div class="cart-item__image">
-              <img src="${item.image || 'assets/placeholder.jpg'}" alt="${item.name}">
+              <img src="${item.image || '/assets/logo.svg'}" alt="${item.name}">
             </div>
             <div class="cart-item__content">
               <h4 class="cart-item__name">${item.name}</h4>
