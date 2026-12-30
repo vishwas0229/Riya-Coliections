@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Shopping Cart - Riya Collections</title>
-    <meta name="description" content="Review your selected cosmetic products and proceed to checkout. Manage quantities, apply coupons, and complete your purchase.">
+    <meta name="description" content="Review your selected cosmetic products and proceed to checkout. Manage quantities and complete your purchase.">
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
@@ -194,58 +194,6 @@
                             <div class="summary-card">
                                 <h3 class="summary-title">Order Summary</h3>
                                 
-                                <!-- Coupon Section -->
-                                <div class="coupon-section">
-                                    <div class="coupon-header">
-                                        <h4 class="coupon-title">
-                                            <i class="ri-coupon-line"></i>
-                                            Apply Coupon
-                                        </h4>
-                                        <button class="coupon-toggle" id="coupon-toggle">
-                                            <i class="ri-arrow-down-s-line"></i>
-                                        </button>
-                                    </div>
-                                    
-                                    <div class="coupon-form" id="coupon-form" style="display: none;">
-                                        <form class="coupon-input-form" id="coupon-input-form">
-                                            <div class="coupon-input-group">
-                                                <input type="text" 
-                                                       class="coupon-input" 
-                                                       id="coupon-code" 
-                                                       placeholder="Enter coupon code"
-                                                       autocomplete="off">
-                                                <button type="submit" class="coupon-apply-btn" id="coupon-apply-btn">
-                                                    <span class="btn-text">Apply</span>
-                                                    <div class="btn-loading" style="display: none;">
-                                                        <div class="loading-spinner"></div>
-                                                    </div>
-                                                </button>
-                                            </div>
-                                        </form>
-                                        
-                                        <!-- Applied Coupon -->
-                                        <div class="applied-coupon" id="applied-coupon" style="display: none;">
-                                            <div class="coupon-info">
-                                                <div class="coupon-details">
-                                                    <span class="coupon-code-text" id="applied-coupon-code"></span>
-                                                    <span class="coupon-description" id="applied-coupon-description"></span>
-                                                </div>
-                                                <button class="coupon-remove-btn" id="coupon-remove-btn" aria-label="Remove coupon">
-                                                    <i class="ri-close-line"></i>
-                                                </button>
-                                            </div>
-                                        </div>
-                                        
-                                        <!-- Available Coupons -->
-                                        <div class="available-coupons" id="available-coupons">
-                                            <h5 class="available-coupons-title">Available Offers</h5>
-                                            <div class="coupons-list" id="coupons-list">
-                                                <!-- Available coupons will be loaded here -->
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-
                                 <!-- Price Breakdown -->
                                 <div class="price-breakdown">
                                     <div class="price-row">
@@ -418,23 +366,6 @@
                     </button>
                 </div>
             </div>
-        </div>
-    </template>
-
-    <!-- Coupon Template -->
-    <template id="coupon-template">
-        <div class="coupon-item" data-coupon-code="">
-            <div class="coupon-content">
-                <div class="coupon-badge">
-                    <span class="coupon-discount"></span>
-                </div>
-                <div class="coupon-details">
-                    <h6 class="coupon-title"></h6>
-                    <p class="coupon-description"></p>
-                    <p class="coupon-validity"></p>
-                </div>
-            </div>
-            <button class="coupon-apply-btn">Apply</button>
         </div>
     </template>
 

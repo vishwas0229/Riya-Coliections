@@ -34,6 +34,13 @@ jobs:
           export JWT_SECRET=$(openssl rand -hex 32)
           export JWT_REFRESH_SECRET=$(openssl rand -hex 32)
           bash tests/store.sh
+          if ! command -v phpunit >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y phpunit
+          fi
+          for suite in tests/IntegratedRouterTest.php tests/RouterTest.php tests/RouterPropertyTest.php; do
+            phpunit --no-configuration "$suite"
+          done
           if ! php -r 'exit(function_exists("imagewebp") ? 0 : 1);'; then
             sudo apt-get update -qq
             sudo apt-get install -y php-gd

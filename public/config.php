@@ -508,9 +508,9 @@ class IntegratedRouter {
     /**
      * Parse request body based on content type
      */
-    private function parseRequestBody() {
+    private function parseRequestBody($rawBody = null) {
         $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-        $rawBody = file_get_contents('php://input');
+        $rawBody ??= file_get_contents('php://input');
         
         if (empty($rawBody)) {
             return null;
@@ -966,6 +966,10 @@ class IntegratedRouter {
         ];
         $this->routes['POST']['/api/orders'] = [
             'handler' => ['OrderController', 'create'],
+            'middleware' => ['AuthMiddleware']
+        ];
+        $this->routes['PUT']['/api/orders/{id}/cancel'] = [
+            'handler' => ['OrderController', 'cancel'],
             'middleware' => ['AuthMiddleware']
         ];
         $this->routes['PUT']['/api/orders/{id}/status'] = [

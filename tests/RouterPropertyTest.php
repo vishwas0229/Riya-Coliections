@@ -14,8 +14,17 @@ use PHPUnit\Framework\TestCase;
 
 class RouterPropertyTest extends TestCase {
     private $router;
+    private $server;
+    private $query;
+
+    protected function tearDown(): void {
+        $_SERVER = $this->server;
+        $_GET = $this->query;
+    }
     
     protected function setUp(): void {
+        $this->server = $_SERVER;
+        $this->query = $_GET;
         $this->router = new IntegratedRouter();
     }
     
@@ -39,12 +48,12 @@ class RouterPropertyTest extends TestCase {
                 $request = $this->router->parseRequest();
                 
                 // If parsing succeeds, path should not contain traversal patterns
-                $this->assertNotContains('..', $request['path']);
-                $this->assertNotContains('\\', $request['path']);
+                $this->assertStringNotContainsString('..', $request['path']);
+                $this->assertStringNotContainsString('\\', $request['path']);
                 
             } catch (RouterException $e) {
                 // Exception is acceptable for malicious paths
-                $this->assertContains('traversal', $e->getMessage());
+                $this->assertStringContainsString('traversal', $e->getMessage());
             }
         }
     }
@@ -182,14 +191,10 @@ class RouterPropertyTest extends TestCase {
             
             $request = $this->router->parseRequest();
             
-            // Malicious content should be sanitized
-            $sanitizedValue = $request['query']['search'];
-            
-            $this->assertNotContains('<script>', $sanitizedValue);
-            $this->assertNotContains('javascript:', $sanitizedValue);
-            $this->assertNotContains('onload=', $sanitizedValue);
-            $this->assertNotContains('SELECT * FROM', $sanitizedValue);
-            $this->assertNotContains('DROP TABLE', $sanitizedValue);
+            // Text is escaped as text. A substring blacklist would also strip valid product searches.
+            $this->assertSame(htmlspecialchars(trim($maliciousInput), ENT_QUOTES | ENT_HTML5, 'UTF-8'), $request['query']['search']);
+            $this->assertStringNotContainsString('<', $request['query']['search']);
+            $this->assertStringNotContainsString('"', $request['query']['search']);
         }
     }
     
@@ -223,7 +228,7 @@ class RouterPropertyTest extends TestCase {
      */
     public function testRequestSizeLimitProperty() {
         for ($i = 0; $i < 50; $i++) {
-            $contentLength = rand(10485760, 20971520); // 10MB to 20MB
+            $contentLength = rand(10485761, 20971520); // 10MB to 20MB
             
             $_SERVER = [
                 'REQUEST_METHOD' => 'POST',

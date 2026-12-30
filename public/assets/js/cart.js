@@ -1,13 +1,11 @@
 /**
  * Shopping Cart Page JavaScript
- * Handles cart display, item management, coupon application, and checkout
+ * Handles cart display, item management and checkout
  */
 
 class CartPage {
   constructor() {
     this.cartData = null;
-    this.coupons = [];
-    this.appliedCoupon = null;
     this.isLoading = false;
     
     // DOM elements
@@ -30,18 +28,6 @@ class CartPage {
       savingsDisplay: document.getElementById('savings-display'),
       totalSavings: document.getElementById('total-savings'),
       
-      // Coupon elements
-      couponToggle: document.getElementById('coupon-toggle'),
-      couponForm: document.getElementById('coupon-form'),
-      couponInputForm: document.getElementById('coupon-input-form'),
-      couponCode: document.getElementById('coupon-code'),
-      couponApplyBtn: document.getElementById('coupon-apply-btn'),
-      appliedCoupon: document.getElementById('applied-coupon'),
-      appliedCouponCode: document.getElementById('applied-coupon-code'),
-      appliedCouponDescription: document.getElementById('applied-coupon-description'),
-      couponRemoveBtn: document.getElementById('coupon-remove-btn'),
-      couponsList: document.getElementById('coupons-list'),
-      
       // Action elements
       clearCartBtn: document.getElementById('clear-cart-btn'),
       checkoutBtn: document.getElementById('checkout-btn'),
@@ -51,7 +37,6 @@ class CartPage {
       
       // Templates
       cartItemTemplate: document.getElementById('cart-item-template'),
-      couponTemplate: document.getElementById('coupon-template')
     };
     
     this.init();
@@ -64,7 +49,6 @@ class CartPage {
     try {
       this.bindEvents();
       await this.loadCart();
-      await this.loadAvailableCoupons();
     } catch (error) {
       console.error('Error initializing cart page:', error);
       this.showError('Failed to load cart. Please refresh the page.');
@@ -75,28 +59,6 @@ class CartPage {
    * Bind event listeners
    */
   bindEvents() {
-    // Coupon toggle
-    if (this.elements.couponToggle) {
-      this.elements.couponToggle.addEventListener('click', () => {
-        this.toggleCouponForm();
-      });
-    }
-    
-    // Coupon form submission
-    if (this.elements.couponInputForm) {
-      this.elements.couponInputForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        this.applyCoupon();
-      });
-    }
-    
-    // Remove coupon
-    if (this.elements.couponRemoveBtn) {
-      this.elements.couponRemoveBtn.addEventListener('click', () => {
-        this.removeCoupon();
-      });
-    }
-    
     // Clear cart
     if (this.elements.clearCartBtn) {
       this.elements.clearCartBtn.addEventListener('click', () => {
@@ -531,12 +493,8 @@ class CartPage {
       return total + (item.price * item.quantity);
     }, 0);
     
-    // Calculate discount
-    let discountAmount = 0;
-    if (this.appliedCoupon) {
-      discountAmount = this.calculateDiscount(subtotal, this.appliedCoupon);
-    }
-    
+    const discountAmount = 0;
+
     // Calculate shipping (free shipping over ₹500)
     const shippingCost = (subtotal - discountAmount) >= 500 ? 0 : 50;
     
@@ -578,9 +536,6 @@ class CartPage {
     if (discountAmount > 0) {
       this.elements.discountRow.style.display = 'flex';
       this.elements.discountAmount.textContent = `-${this.formatPrice(discountAmount)}`;
-      if (this.appliedCoupon) {
-        this.elements.discountCodeDisplay.textContent = `(${this.appliedCoupon.code})`;
-      }
     } else {
       this.elements.discountRow.style.display = 'none';
     }
@@ -603,214 +558,6 @@ class CartPage {
       this.elements.totalSavings.textContent = this.formatPrice(totalSavings);
     } else {
       this.elements.savingsDisplay.style.display = 'none';
-    }
-  }
-  
-  /**
-   * Toggle coupon form visibility
-   */
-  toggleCouponForm() {
-    const form = this.elements.couponForm;
-    const toggle = this.elements.couponToggle;
-    
-    if (form.style.display === 'none' || !form.style.display) {
-      form.style.display = 'block';
-      toggle.classList.add('active');
-    } else {
-      form.style.display = 'none';
-      toggle.classList.remove('active');
-    }
-  }
-  
-  /**
-   * Load available coupons
-   */
-  async loadAvailableCoupons() {
-    try {
-      // This would typically come from an API
-      // For now, using mock data
-      this.coupons = [
-        {
-          code: 'WELCOME10',
-          description: 'Get 10% off on your first order',
-          discount_type: 'percentage',
-          discount_value: 10,
-          minimum_amount: 500,
-          validity: 'Valid till Dec 31, 2024'
-        },
-        {
-          code: 'SAVE50',
-          description: 'Flat ₹50 off on orders above ₹1000',
-          discount_type: 'fixed',
-          discount_value: 50,
-          minimum_amount: 1000,
-          validity: 'Valid for 7 days'
-        },
-        {
-          code: 'BEAUTY20',
-          description: '20% off on beauty products',
-          discount_type: 'percentage',
-          discount_value: 20,
-          minimum_amount: 750,
-          validity: 'Valid till month end'
-        }
-      ];
-      
-      this.renderAvailableCoupons();
-      
-    } catch (error) {
-      console.error('Error loading coupons:', error);
-    }
-  }
-  
-  /**
-   * Render available coupons
-   */
-  renderAvailableCoupons() {
-    const container = this.elements.couponsList;
-    const template = this.elements.couponTemplate;
-    
-    if (!container || !template || !this.coupons.length) return;
-    
-    container.innerHTML = '';
-    
-    this.coupons.forEach(coupon => {
-      const couponElement = this.createCouponElement(coupon, template);
-      container.appendChild(couponElement);
-    });
-  }
-  
-  /**
-   * Create coupon element
-   */
-  createCouponElement(coupon, template) {
-    const clone = template.content.cloneNode(true);
-    const couponElement = clone.querySelector('.coupon-item');
-    
-    couponElement.setAttribute('data-coupon-code', coupon.code);
-    
-    const discount = clone.querySelector('.coupon-discount');
-    if (discount) {
-      if (coupon.discount_type === 'percentage') {
-        discount.textContent = `${coupon.discount_value}% OFF`;
-      } else {
-        discount.textContent = `₹${coupon.discount_value} OFF`;
-      }
-    }
-    
-    const title = clone.querySelector('.coupon-title');
-    if (title) {
-      title.textContent = coupon.code;
-    }
-    
-    const description = clone.querySelector('.coupon-description');
-    if (description) {
-      description.textContent = coupon.description;
-    }
-    
-    const validity = clone.querySelector('.coupon-validity');
-    if (validity) {
-      validity.textContent = coupon.validity;
-    }
-    
-    const applyBtn = clone.querySelector('.coupon-apply-btn');
-    if (applyBtn) {
-      applyBtn.addEventListener('click', () => {
-        this.applyCouponByCode(coupon.code);
-      });
-    }
-    
-    return couponElement;
-  }
-  
-  /**
-   * Apply coupon
-   */
-  async applyCoupon() {
-    const code = this.elements.couponCode.value.trim().toUpperCase();
-    if (!code) return;
-    
-    await this.applyCouponByCode(code);
-  }
-  
-  /**
-   * Apply coupon by code
-   */
-  async applyCouponByCode(code) {
-    try {
-      this.setButtonLoading(this.elements.couponApplyBtn, true);
-      
-      // Find coupon
-      const coupon = this.coupons.find(c => c.code === code);
-      if (!coupon) {
-        this.showError('Invalid coupon code');
-        return;
-      }
-      
-      // Validate minimum amount
-      if (this.cartData.subtotal < coupon.minimum_amount) {
-        this.showError(`Minimum order amount of ₹${coupon.minimum_amount} required for this coupon`);
-        return;
-      }
-      
-      // Apply coupon
-      this.appliedCoupon = coupon;
-      this.updateCartSummary();
-      this.showAppliedCoupon();
-      
-      // Clear input
-      this.elements.couponCode.value = '';
-      
-      this.showSuccess(`Coupon ${code} applied successfully!`);
-      
-    } catch (error) {
-      console.error('Error applying coupon:', error);
-      this.showError('Failed to apply coupon. Please try again.');
-    } finally {
-      this.setButtonLoading(this.elements.couponApplyBtn, false);
-    }
-  }
-  
-  /**
-   * Remove applied coupon
-   */
-  removeCoupon() {
-    this.appliedCoupon = null;
-    this.updateCartSummary();
-    this.hideAppliedCoupon();
-    this.showSuccess('Coupon removed');
-  }
-  
-  /**
-   * Show applied coupon
-   */
-  showAppliedCoupon() {
-    if (!this.appliedCoupon) return;
-    
-    this.elements.appliedCoupon.style.display = 'block';
-    this.elements.appliedCouponCode.textContent = this.appliedCoupon.code;
-    this.elements.appliedCouponDescription.textContent = this.appliedCoupon.description;
-  }
-  
-  /**
-   * Hide applied coupon
-   */
-  hideAppliedCoupon() {
-    this.elements.appliedCoupon.style.display = 'none';
-  }
-  
-  /**
-   * Calculate discount amount
-   */
-  calculateDiscount(subtotal, coupon) {
-    if (coupon.discount_type === 'percentage') {
-      let discount = subtotal * (coupon.discount_value / 100);
-      if (coupon.maximum_discount) {
-        discount = Math.min(discount, coupon.maximum_discount);
-      }
-      return discount;
-    } else {
-      return coupon.discount_value;
     }
   }
   
@@ -839,8 +586,7 @@ class CartPage {
       
       if (isAuthenticated()) await ApiService.cart.clear();
       this.cartData = { items: [], subtotal: 0, total: 0, itemCount: 0 };
-      this.appliedCoupon = null;
-      
+
       this.renderCart();
       this.updateCartSummary();
       

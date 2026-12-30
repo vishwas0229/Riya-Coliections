@@ -488,7 +488,7 @@ class ProfileManager {
           ${detailed ? `
           <div class="order-detail">
             <div class="order-detail-label">Items</div>
-            <div class="order-detail-value">${items.length} item${items.length !== 1 ? 's' : ''}</div>
+            <div class="order-detail-value">${order.items_count ?? items.length} item${(order.items_count ?? items.length) !== 1 ? 's' : ''}</div>
           </div>
           ` : ''}
         </div>
@@ -509,6 +509,10 @@ class ProfileManager {
           <button class="btn btn--outline btn--small" onclick="profileManager.viewOrderDetails('${order.id}')">
             View Details
           </button>
+          ${['pending','confirmed'].includes(order.status) && order.payment_status === 'pending' ? `
+          <button class="btn btn--outline btn--small" onclick="profileManager.cancelOrder(${order.id})">
+            Cancel order
+          </button>` : ''}
           ${this.canTrackOrder(order.status) ? `
           <button class="btn btn--primary btn--small" onclick="profileManager.trackOrder('${order.id}')">
             Track Order
@@ -524,6 +528,16 @@ class ProfileManager {
    * @param {string} status - Order status
    * @returns {boolean} Can track
    */
+  async cancelOrder(id) {
+    if (!confirm('Cancel this order and release its items?')) return;
+    try {
+      await api.put('/orders/' + id + '/cancel', {});
+      await this.loadOrders();
+    } catch (error) {
+      this.showError(error.message || 'Could not cancel this order');
+    }
+  }
+
   canTrackOrder(status) {
     return ['processing', 'shipped', 'out_for_delivery'].includes(status);
   }

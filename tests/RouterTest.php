@@ -77,8 +77,10 @@ class RouterTest extends TestCase {
         // Mock php://input
         $jsonData = json_encode(['name' => 'Test Product', 'price' => 99.99]);
         
-        // We can't easily mock php://input in unit tests, so we'll test the parsing logic
-        $this->assertTrue(true); // Placeholder for actual implementation test
+        $parse = new ReflectionMethod($this->router, 'parseRequestBody');
+        $this->assertSame(['name'=>'Test Product', 'price'=>99.99], $parse->invoke($this->router, $jsonData));
+        $this->expectException(ValidationException::class);
+        $parse->invoke($this->router, '{');
     }
     
     /**
@@ -160,7 +162,7 @@ class RouterTest extends TestCase {
         $this->assertContains('AuthMiddleware', $routes['GET']['/api/auth/profile']['middleware']);
         
         // Test that admin routes have both AuthMiddleware and AdminMiddleware
-        $adminRoute = $routes['POST']['/api/products']['middleware'];
+        $adminRoute = $routes['POST']['/api/admin/products']['middleware'];
         $this->assertContains('AuthMiddleware', $adminRoute);
         $this->assertContains('AdminMiddleware', $adminRoute);
         
@@ -227,7 +229,7 @@ class RouterTest extends TestCase {
         
         // Manually call route method with test path
         $reflection = new ReflectionClass($this->router);
-        $method = $reflection->getMethod('route');
+        $method = $reflection->getMethod('routeApiRequest');
         $method->setAccessible(true);
         
         $request['path'] = '/api/test';
@@ -249,7 +251,7 @@ class RouterTest extends TestCase {
         $request = $this->router->parseRequest();
         
         // Check that malicious script was sanitized
-        $this->assertNotContains('<script>', $request['query']['search']);
-        $this->assertContains('&lt;script&gt;', $request['query']['search']);
+        $this->assertStringNotContainsString('<script>', $request['query']['search']);
+        $this->assertStringContainsString('&lt;script&gt;', $request['query']['search']);
     }
 }
