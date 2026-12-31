@@ -75,10 +75,10 @@ async function shop(browser) {
   await page.click('#register-btn');
   await page.waitForFunction(() => !!localStorage.riya_auth_token);
   const { readFileSync } = require('node:fs');
-  const verification = readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\\n')
+  const verification = readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\n')
     .map(line => JSON.parse(line)).find(m => m.to === credentials.email && m.body.includes('#verify='));
   assert.ok(verification);
-  const verifyUrl = new URL(verification.body.trim().split('\\n').at(-1));
+  const verifyUrl = new URL(verification.body.trim().split('\n').at(-1));
   assert.equal(verifyUrl.origin, origin);
   await page.goto(verifyUrl.href);
   await page.click('#verify-email');

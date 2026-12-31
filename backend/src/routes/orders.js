@@ -250,12 +250,18 @@ async function listOrders(q, uid) {
     ' FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN addresses a ON a.id=o.shipping_address_id WHERE ' +
     conditions.join(' AND ');
   const { total } = await one('SELECT COUNT(*) total' + from, args);
+  const columns = new Map([
+    ['created_at', 'o.created_at'], ['order_number', 'o.order_number'], ['status', 'o.status'],
+    ['total_amount', 'o.total_amount'], ['customer_name', 'u.first_name'],
+  ]);
+  const sort = columns.get(q.sort_by) || 'o.created_at';
+  const direction = q.sort_order === 'asc' ? 'ASC' : 'DESC';
   const rows = await query(
     `SELECT o.*,u.first_name,u.last_name,u.email,a.city shipping_location,
     (SELECT COUNT(*) FROM order_items WHERE order_id=o.id) items_count,
     (SELECT SUM(quantity) FROM order_items WHERE order_id=o.id) total_items` +
       from +
-      ' ORDER BY o.id DESC' +
+      ` ORDER BY ${sort} ${direction},o.id ${direction}` +
       pager.limit,
     args,
   );
@@ -283,7 +289,7 @@ routes.get('/admin/orders', admin, async (req, res) => {
 });
 routes.get('/admin/dashboard', auth, admin, async (req, res) => {
   const { by_status: s, total_orders, revenue } = await stats();
-  const overview = await one(`SELECT COUNT(*) total_products,COALESCE(SUM(stock_quantity<5),0) low_stock,
+  const overview = await one(`SELECT COUNT(*) total_products,COALESCE(SUM(stock_quantity<=(SELECT low_stock_limit FROM store_settings WHERE id=1)),0) low_stock,
     (SELECT COUNT(*) FROM users WHERE role='customer') total_customers FROM products WHERE is_active=1`);
   const top_products =
     await query(`SELECT i.product_id id,i.product_name name,SUM(i.quantity) total_sold,SUM(i.total_price) total_revenue

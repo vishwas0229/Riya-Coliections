@@ -13,6 +13,8 @@ import { one, query, transaction } from '../db.js';
 const routes = Router();
 const projection = `SELECT p.id,p.name,p.price,p.brand,p.sku,p.description,p.short_description,p.category_id,
  p.is_active,p.is_featured,p.stock_quantity,p.created_at,p.updated_at,c.name category_name,
+ (SELECT COUNT(*) FROM product_reviews r WHERE r.product_id=p.id AND r.is_visible=1) review_count,
+ (SELECT AVG(r.rating) FROM product_reviews r WHERE r.product_id=p.id AND r.is_visible=1) rating,
  (SELECT image_url FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,sort_order,id LIMIT 1) photo
  FROM products p LEFT JOIN categories c ON c.id=p.category_id`;
 function productView({ photo, ...p }) {
@@ -72,7 +74,7 @@ function list(adminView = false) {
     const featured = req.path === '/products/featured';
     if (featured || (q.in_stock && !q.out_of_stock)) filters.push('p.stock_quantity>0');
     if (q.out_of_stock && !q.in_stock) filters.push('p.stock_quantity=0');
-    if (q.low_stock) filters.push('p.stock_quantity BETWEEN 1 AND 10');
+    if (q.low_stock) filters.push('p.stock_quantity <= (SELECT low_stock_limit FROM store_settings WHERE id=1)');
     const where = ' WHERE ' + filters.join(' AND ');
     const [column, direction] = String(q.sort || 'featured').split('_');
     let sort = 'p.is_featured DESC,p.created_at DESC';
