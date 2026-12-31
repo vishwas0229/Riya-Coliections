@@ -28,6 +28,11 @@ async function api(method, path, body, expected = 200) {
   return json.data;
 }
 await api('GET', '/health');
+assert.equal(new URL((await fetch(origin + '/contact')).url).pathname, '/pages/contact.html');
+const enquiry = { name: 'Guest', email: 'guest@example.test', topic: 'order', message: 'Where is my order?' };
+await api('POST', '/contact', { ...enquiry, message: 'short' }, 422);
+await api('POST', '/contact', { ...enquiry, topic: 'unknown' }, 422);
+await api('POST', '/contact', { ...enquiry, email: 'a@example.test\r\nBcc: b@example.test' }, 422);
 await api('GET', '/cart', undefined, 401);
 await api('POST', '/cart/add', { productId: 1, quantity: 1 }, 401);
 await api('PUT', '/cart/update', { productId: 1, quantity: 2 }, 401);

@@ -9,7 +9,6 @@ class HomePage {
     this.categories = [];
     this.currentCategoryFilter = 'all';
     this.carouselPosition = 0;
-    this.carouselItemWidth = 320; // Including gap
     this.isLoading = false;
     
     this.init();
@@ -421,17 +420,10 @@ class HomePage {
     
     if (!carousel || !container) return;
 
-    const containerWidth = container.offsetWidth;
-    const totalWidth = carousel.scrollWidth;
-    const maxPosition = totalWidth - containerWidth;
-
-    if (direction === 'next') {
-      this.carouselPosition = Math.min(this.carouselPosition + this.carouselItemWidth, maxPosition);
-    } else {
-      this.carouselPosition = Math.max(this.carouselPosition - this.carouselItemWidth, 0);
-    }
-
-    carousel.style.transform = `translateX(-${this.carouselPosition}px)`;
+    const card = carousel.querySelector('.product__card');
+    if (!card) return;
+    const step = card.offsetWidth + parseFloat(getComputedStyle(carousel).columnGap);
+    this.carouselPosition += direction === 'next' ? step : -step;
     this.updateCarouselNavigation();
   }
 
@@ -457,32 +449,16 @@ class HomePage {
 
     if (!prevBtn || !nextBtn || !carousel || !container) return;
 
-    const containerWidth = container.offsetWidth;
-    const totalWidth = carousel.scrollWidth;
-    const maxPosition = totalWidth - containerWidth;
-
+    // Resizing, changing filters or rotating a phone can change the last valid position.
+    const maxPosition = Math.max(0, carousel.scrollWidth - container.clientWidth);
+    this.carouselPosition = Math.max(0, Math.min(this.carouselPosition, maxPosition));
+    carousel.style.transform = `translateX(-${this.carouselPosition}px)`;
     prevBtn.disabled = this.carouselPosition <= 0;
-    nextBtn.disabled = this.carouselPosition >= maxPosition || totalWidth <= containerWidth;
+    nextBtn.disabled = this.carouselPosition >= maxPosition;
   }
 
-  /**
-   * Handle window resize
-   */
   handleResize() {
     this.updateCarouselNavigation();
-    
-    // Update carousel item width based on screen size
-    const breakpoint = CONFIG_UTILS.getCurrentBreakpoint();
-    switch (breakpoint) {
-      case 'mobile':
-        this.carouselItemWidth = 300;
-        break;
-      case 'tablet':
-        this.carouselItemWidth = 320;
-        break;
-      default:
-        this.carouselItemWidth = 340;
-    }
   }
 
   /**

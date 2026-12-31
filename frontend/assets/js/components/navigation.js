@@ -14,7 +14,7 @@
   const brand = `<a class="store-brand" href="/"><img width="36" height="36" alt="" src="/assets/logo.svg">Riya Collections</a>`;
   const links = [
     ['Home', '/'], ['Shop', '/pages/products.html'], ['Categories', '/#categories'],
-    ['About', '/pages/help.html#about'], ['Help', '/pages/help.html']
+    ['About', '/pages/help.html#about'], ['Help', '/pages/help.html'], ['Contact us', '/pages/contact.html']
   ];
   header.innerHTML = `
     <nav class="store-bar container" aria-label="Main navigation">
@@ -38,7 +38,7 @@
         <a href="/#categories">Categories</a><a href="/pages/wishlist.html">Wishlist</a></div>
       <div><h2>My account</h2><a href="/pages/profile.html">Profile</a>
         <a href="/pages/profile.html#orders">My orders</a><a href="/pages/cart.html">Shopping cart</a></div>
-      <div><h2>Customer care</h2><a href="/pages/help.html#shipping">Shipping &amp; payment</a>
+      <div><h2>Customer care</h2><a href="/pages/contact.html">Contact us</a><a href="/pages/help.html#shipping">Shipping &amp; payment</a>
         <a href="/pages/help.html#faq">Order help</a><a href="/pages/help.html#account">Account privacy</a></div>
     </div>`;
 
@@ -87,7 +87,7 @@
     }
   }
   activeLink();
-  window.matchMedia('(max-width: 920px)').addEventListener('change', closeMenus);
+  window.matchMedia('(max-width: 1023px)').addEventListener('change', closeMenus);
   window.addEventListener('hashchange', activeLink);
 
   function renderAccount() {

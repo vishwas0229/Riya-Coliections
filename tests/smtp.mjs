@@ -23,7 +23,8 @@ const server = new SMTPServer({
         rejectFirst = false;
         return done(Object.assign(new Error('Temporary SMTP failure'), { responseCode: 451 }));
       }
-      appendFileSync(process.env.MAIL_CAPTURE, JSON.stringify({ to, body }) + '\n', { mode: 0o600 });
+      const replyTo = raw.match(/^Reply-To:\s*(.+)$/im)?.[1].trim();
+      appendFileSync(process.env.MAIL_CAPTURE, JSON.stringify({ to, body, replyTo }) + '\n', { mode: 0o600 });
       done();
     });
   },

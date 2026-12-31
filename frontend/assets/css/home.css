@@ -75,10 +75,10 @@
   .hero::before {
     background:linear-gradient(transparent 65%,#130c11 100%) top/100% var(--portrait) no-repeat;
   }
-  .hero__content { padding-block:calc(var(--portrait) - 1rem) 1rem; justify-content:center; text-align:center; }
+  .hero__content { padding-block:calc(var(--portrait) - 1rem) 1rem; }
   .hero__title { font-size:clamp(2.3rem,10vw,3.65rem); margin:.65rem 0; }
-  .hero__description { max-width:25rem; margin:auto; font-size:.93rem; }
-  .hero__buttons { justify-content:center; margin:1.2rem 0 .4rem; gap:.55rem; }
+  .hero__description { max-width:30rem; font-size:.93rem; }
+  .hero__buttons { margin:1.2rem 0 .4rem; gap:.55rem; }
   .hero .btn { font-size:.85rem; padding:.72rem .86rem; }
 }
 @media (max-width: 360px) {
@@ -778,7 +778,7 @@
 
 @media screen and (min-width: 1024px) {
   .categories__container {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   }
 
   .featured__carousel {
@@ -786,7 +786,7 @@
   }
 
   .product__card {
-    flex: 0 0 320px;
+    flex: 0 0 clamp(300px, 17vw, 375px);
   }
 
   .promotions__grid {
