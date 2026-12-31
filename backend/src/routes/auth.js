@@ -198,7 +198,16 @@ routes.put('/auth/profile', auth, async (req, res) => {
   ok(res, { user: await publicUser(req.user.id) });
 });
 // Keep the old login until the owner proves access to the new mailbox.
-routes.post('/auth/change-email', auth, limit, async (req, res) => {
+const emailChangeLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 5,
+  keyGenerator: req => String(req.user.id),
+  message: { success: false, message: 'Too many email change attempts. Try again in 15 minutes.' },
+});
+const confirmationLimit = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 10,
+  message: { success: false, message: 'Too many confirmation attempts. Try again later.' },
+});
+routes.post('/auth/change-email', auth, emailChangeLimit, async (req, res) => {
   check(enabled, 'Email delivery is unavailable.', 503);
   const address = email(req.body.email);
   const key = token();
@@ -226,7 +235,7 @@ routes.post('/auth/change-email', auth, limit, async (req, res) => {
   }
   ok(res, null, 202);
 });
-routes.post('/auth/confirm-email', limit, async (req, res) => {
+routes.post('/auth/confirm-email', confirmationLimit, async (req, res) => {
   const hash = digest(field(req.body.token));
   const invalid = 'This link is invalid or expired. Request a new one in My Profile.';
   const pending = await one('SELECT user_id FROM pending_email_changes WHERE token_digest=?', [hash]);

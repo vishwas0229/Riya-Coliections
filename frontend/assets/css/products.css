@@ -323,14 +323,23 @@
   pointer-events: none;
 }
 
-.range-slider::-webkit-slider-track {
+.price-range-slider::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:4px;
+  background:var(--primary-color-light);
+  border-radius:1rem;
+}
+.range-slider::-webkit-slider-runnable-track {
   height: 4px;
-  background: var(--gray-color-dark);
+  background: transparent;
   border-radius: 2px;
 }
 
 .range-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
+  margin-top:-6px;
   width: 16px;
   height: 16px;
   background: var(--primary-color);
@@ -343,7 +352,7 @@
 
 .range-slider::-moz-range-track {
   height: 4px;
-  background: var(--gray-color-dark);
+  background: transparent;
   border-radius: 2px;
   border: none;
 }

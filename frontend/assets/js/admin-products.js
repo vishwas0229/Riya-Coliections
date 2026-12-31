@@ -136,10 +136,10 @@ class AdminProductManager {
    */
   async loadCategories() {
     try {
-      const response = await ApiService.categories.getAll();
+      const response = await management.request('/categories');
       
       if (response.success) {
-        this.categories = response.data.categories;
+        this.categories = response.data;
         this.populateCategorySelects();
       }
     } catch (error) {
@@ -166,7 +166,7 @@ class AdminProductManager {
         this.categories.forEach(category => {
           const option = document.createElement('option');
           option.value = category.id;
-          option.textContent = category.name;
+          option.textContent = category.name + (category.is_active ? '' : ' (hidden)');
           select.appendChild(option);
         });
       }
@@ -596,6 +596,7 @@ class AdminProductManager {
 
     try {
       this.saving = true;
+      e.target.inert = true;
       this.setFormLoading(true);
       
       const id = this.editingProduct?.id;
@@ -631,6 +632,7 @@ class AdminProductManager {
       NotificationManager.show(error.message || 'Failed to save product', 'error');
     } finally {
       this.saving = false;
+      e.target.inert = false;
       this.setFormLoading(false);
     }
   }

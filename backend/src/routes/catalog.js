@@ -102,6 +102,8 @@ routes.get('/categories/:id', async (req, res) => {
   check(category, 'Category not found', 404);
   ok(res, category);
 });
+routes.get('/admin/categories', auth, admin, async (req, res) =>
+  ok(res, await query('SELECT id,name,is_active FROM categories ORDER BY sort_order,id')));
 routes.post('/admin/categories', auth, admin, async (req, res) => {
   const { insertId } = await query('INSERT INTO categories(name,description) VALUES (?,?)', [
     field(req.body.name),

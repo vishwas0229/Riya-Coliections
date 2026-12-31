@@ -97,6 +97,8 @@ class CheckoutPage {
         document.getElementById('sms-mode').textContent = sms_provider === 'mock'
           ? 'Preview mode only. No SMS will be sent.' : 'India numbers only. Applies to this order.';
       }
+      const phone = document.getElementById('phone');
+      if (phone && !phone.value) phone.value = user.phone || '';
       this.bindEvents();
       const methods = (await api.get('/payments/methods')).data;
       for (const radio of this.elements.paymentRadios) {

@@ -175,6 +175,21 @@ async function shop(browser) {
   await page.click('#login-btn');
   await page.waitForURL('**/pages/product.html?id=1');
   assert.equal(writes, 0);
+  await page.goto('/pages/profile.html#profile');
+  await page.waitForSelector('#profile-phone');
+  await page.fill('#profile-phone','9123456789');
+  const [profileUpdate] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/auth/profile')),
+    page.click('#save-profile-btn'),
+  ]);
+  assert.equal((await profileUpdate.json()).data.user.phone,'+919123456789');
+  await page.click('#email-edit-link');
+  await page.fill('#change-email [name=email]','shopper-updated@example.test');
+  await page.fill('#change-email [name=current_password]',credentials.password);
+  await page.click('#change-email .btn--primary');
+  await page.locator('#change-email [role=status]').filter({hasText:/Check shopper-updated/}).waitFor();
+  assert.equal(await page.inputValue('#profile-email'),credentials.email);
+  console.log('Browser profile mobile update and pending email confirmation passed');
   await page.goto('/pages/products.html');
   await page.waitForSelector('.product-card');
   for (const width of [320,390,768,1024,1280,1920]) {
