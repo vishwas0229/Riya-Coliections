@@ -578,13 +578,13 @@ class AdminDashboard {
 
 // Initialize admin dashboard when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
-  new AdminDashboard();
+  window.adminDashboard = new AdminDashboard();
 });
 
 // Handle browser back/forward navigation
 window.addEventListener('hashchange', () => {
   const hash = window.location.hash.substring(1);
-  if (hash && window.adminDashboard) {
+  if (hash && window.adminDashboard && hash !== window.adminDashboard.currentSection) {
     window.adminDashboard.switchSection(hash);
   }
 });
