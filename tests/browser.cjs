@@ -47,9 +47,9 @@ async function shop(browser) {
   }
   await page.goto('/');
   await page.waitForSelector('.product__add-to-cart');
-  await page.locator('.mirror img').evaluate(img => img.decode());
+  await page.locator('.hero__art').evaluate(img => img.decode());
   await page.evaluate(() => document.fonts.ready);
-  assert.equal(await page.locator('.hero__scroll').count(), 0);
+  assert.equal(await page.locator('.hero__scroll, .mirror').count(), 0);
   for (const [width, height] of [[320,568],[390,844],[568,320],[768,1024],[844,390],[1024,768],[1440,900],[1920,1080]]) {
     await page.setViewportSize({ width, height });
     const fits = await page.evaluate(() => {

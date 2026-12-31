@@ -275,7 +275,7 @@ body .admin-login-card { background:#fff; }
 
 /* Glass surfaces keep a solid fallback on older browsers. */
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  .store-header, .mirror__label {
+  .store-header {
     background:linear-gradient(120deg,#ffffffee,#fff9fbd9 50%,#fffefee6);
     -webkit-backdrop-filter:blur(18px) saturate(130%);
     backdrop-filter:blur(18px) saturate(130%);
@@ -287,10 +287,25 @@ body :is(.product__card,.product-card,.category__card,.auth-card,.admin-card,.st
   border:1px solid #efdee5;
   border-radius:1.15rem;
 }
-body .btn--primary {
-  background-image:linear-gradient(115deg,#ffffff18,transparent 45%,#ffffff10);
-  box-shadow:inset 0 1px #ffffff45;
+/* Rounded glass controls. The highlights do not intercept taps or obscure labels. */
+body :is(.btn,.product__add-to-cart,.product-card__add-to-cart,.featured__nav-btn,.product-card__action-btn,.product__action-btn,.page-search__btn) {
+  --glass-sheen:linear-gradient(180deg,#ffffff38,transparent 51%,#ffffff0a 77%,#ffffff26),
+    linear-gradient(115deg,transparent 9%,#ffffff19 30%,transparent 46%);
+  border-radius:999px;
+  background-image:var(--glass-sheen);
+  border:1px solid #ffffff65;
+  box-shadow:inset 0 1px 1px #ffffff9c,inset 0 -1px 2px #701d3929,0 4px 12px #4b12211c;
+  -webkit-backdrop-filter:blur(16px) saturate(155%);
+  backdrop-filter:blur(16px) saturate(155%);
 }
+body .btn--outline { border-color:#ae386654; background-color:#fffafbf2; }
+body .hero .btn { border-color:#ffffff66; box-shadow:inset 0 1px 1px #ffffffb0,inset 0 -1px 2px #ffffff33,0 6px 20px #08030838; }
+body .hero .btn--primary { background-color:#ffdee8eb; }
+body .hero .btn--outline { background-color:#ffffff21; color:white; }
+body .hero .btn--outline:hover { background-color:#ffffff38; }
+body .btn:hover { background-image:var(--glass-sheen); }
+body .btn:active { box-shadow:inset 0 2px 5px #29061940; }
+body .hero a:focus-visible { outline-color:white; }
 @media (hover:hover) {
   body :is(.product__card,.product-card,.category__card):hover {
     transform:translateY(-4px);
