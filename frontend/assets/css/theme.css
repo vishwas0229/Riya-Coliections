@@ -201,3 +201,46 @@ body .admin-login-card { background:#fff; }
 .verify-card img { width: 8rem; margin: 0 auto 1rem; }
 .verify-card p { margin: 1rem 0; }
 .verify-card a { display: block; color: var(--primary-color-dark); }
+
+#notificationBadge[hidden] { display: none; }
+.management {
+  min-width: 0;
+  padding: clamp(.75rem, 2vw, 1.5rem);
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--border-color);
+  background: white;
+  box-shadow: var(--shadow);
+}
+.management h3 { margin-block: 1.5rem .65rem; }
+.management p { margin-bottom: .75rem; overflow-wrap: anywhere; }
+.management form, .tools-pages {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+.tools-pages { margin-top: 1rem; justify-content: center; }
+.tools-pages button, .management input, .management select {
+  font: inherit;
+  font-size: .9rem;
+  max-width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: .6rem;
+  background: white;
+  color: var(--text-color);
+  padding: .65rem;
+}
+.tools-pages button:disabled { opacity: .4; cursor: default; }
+.management input[type=number] { width: 7rem; }
+.tools-results { margin-top: 1rem; }
+.tools-scroll { overflow-x: auto; }
+.tools-scroll table { width: 100%; min-width: 32rem; text-align: left; border-collapse: collapse; }
+.tools-scroll th { background: var(--accent-color-light); color: var(--primary-color-dark); }
+.tools-scroll th, .tools-scroll td {
+  font-size: .9rem;
+  padding: .9rem .75rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border-color);
+}
+.tools-scroll td { max-width: 24rem; }
+.tools-empty { text-align: center; padding: 1.5rem; }

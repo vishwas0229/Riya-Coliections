@@ -244,8 +244,9 @@ assert.deepEqual(updates(order.order_number), ['confirmed','processing','shipped
 assert.deepEqual(updates(second.order_number), ['confirmed','processing','cancelled']);
 const inbox = await api('GET', '/notifications');
 assert.equal(inbox.length, 8);
+assert.ok(inbox.every(n=>!n.is_read));
 await api('PUT', '/notifications/read', {through:inbox[0].id});
-assert.ok((await api('GET', '/notifications')).every(n=>!n.is_read));
+assert.ok((await api('GET', '/notifications')).every(n=>n.is_read===1));
 console.log('Verified email, optional surname, pre-shipment cancellation, stock, inbox and SMS passed');
 assert.equal(sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=2 AND last_error IS NULL'), '1');
 assert.equal(sql('SELECT COUNT(*) FROM orders'), '2');

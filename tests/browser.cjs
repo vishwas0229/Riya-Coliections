@@ -196,6 +196,14 @@ async function shop(browser) {
   ]);
   assert.equal(edit.status(), 200);
   await page.waitForSelector('#productModalOverlay.show', { state: 'hidden' });
+  for (const [section, content] of [
+    ['customers','shopper@example.com'], ['analytics','Orders by date placed'],
+    ['inventory','Test Serum'], ['reviews','Excellent'], ['settings','mock'],
+  ]) {
+    await page.click(`.admin-nav-link[data-section="${section}"]`);
+    await page.locator(`#${section}Tools .tools-results`).getByText(content, {exact:false}).first().waitFor();
+  }
+  console.log('Browser customer management, inventory, analytics, moderation and settings passed');
   await page.click('.admin-nav-link[data-section="orders"]');
   await page.waitForSelector('#ordersTableBody .order-number');
   await page.locator('#ordersTableBody .order-number').first().click();

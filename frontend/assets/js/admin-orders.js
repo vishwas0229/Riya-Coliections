@@ -900,7 +900,9 @@ class AdminOrdersManager {
 
       NotificationManager.show('Order status updated successfully', 'success');
       this.hideOrderStatusModal();
-      
+      this.hideOrderDetailModal();
+      window.adminDashboard?.loadDashboardData();
+
       // Reload orders to reflect changes
       await this.loadOrders();
 
