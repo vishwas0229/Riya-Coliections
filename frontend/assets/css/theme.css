@@ -315,3 +315,89 @@ body .hero a:focus-visible { outline-color:white; }
 @media (prefers-reduced-motion:reduce) {
   body :is(.product__card,.product-card,.category__card):hover { transform:none; }
 }
+
+/* Shared glass treatment for storefront, account and admin views. */
+:root {
+  --panel-tint:linear-gradient(132deg,#ffffffef,#fffafbcb 50%,#ffffffda);
+  --panel-light:inset 0 1px 1px #fff,inset 0 -1px 1px #c8829b26,0 8px 28px #70214610;
+  --lens-light:inset 0 1px 1px #ffffffdb,inset 0 -2px 3px #8832561a,0 3px 9px #57233817;
+  --lens-sheen:linear-gradient(155deg,#ffffff5e,transparent 42%,#ffffff08 65%,#ffffff38);
+}
+body, body .auth-container, body .admin-main, body .profile-dashboard {
+  background-color:#fff8fa;
+  background-image:radial-gradient(ellipse at 8% 4%,#f9dce6,transparent 45%),
+    radial-gradient(ellipse at 95% 58%,#f3e4f6,transparent 50%);
+  background-size:100% 65rem;
+  background-repeat:no-repeat;
+}
+body :is(.product__card,.product-card,.category__card,.feature__card,.feature-item,
+  .auth-card,.admin-login-card,.admin-card,.admin-stat-card,.management,.stat-card,
+  .dashboard-content,.dashboard-sidebar,.overview-section,.order-card,.address-card,
+  .cart-item,.order-summary,.summary-card,.cart-summary,.checkout-step,.order-review-section,
+  .products-toolbar,.main-image-container,.tabs-container,.account-notice,.support-content section,.support-content details,
+  #saved-products li,.product-dialog,.modal-content,.store-search,.admin-profile-menu),
+#store-account, #store-links.is-open {
+  background-image:var(--panel-tint);
+  background-color:#ffffff54;
+  box-shadow:var(--panel-light);
+  border-color:#efdae4;
+}
+body :is(.auth-card,.admin-login-card,.management,.summary-card,.dashboard-sidebar,
+  .store-search,.product-dialog,.admin-profile-menu), #store-account, #store-links.is-open {
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%);
+}
+body :is(.form-input,.form-select,.form-textarea,.management input,.management select,
+  .page-search__input-group,.search-input,.quantity-controls) {
+  background-color:#ffffffba;
+  box-shadow:inset 0 2px 4px #6120360d,0 1px 0 #fff;
+}
+.store-tools > :is(button,a), body :is(.action-btn,.admin-notification-btn,.admin-menu-toggle,
+  .social-btn,.zoom-btn,.quantity-btn,.modal-close,.view-btn,.pagination-btn,.edit-btn,
+  .quick-action-btn,.search-btn,.password-toggle,.tab-btn,.featured__tab,.tools-pages button,
+  .zoom-nav-btn,.clear-cart-btn,.sidebar-close,.sidebar-link,.admin-profile-btn) {
+  background-image:var(--lens-sheen);
+  box-shadow:var(--lens-light);
+  outline-offset:3px;
+}
+.store-tools > :is(button,a) {
+  background-color:#fff7fbaa;
+  height:40px;
+  width:40px;
+  border:1px solid #ead3de99;
+}
+body :is(.action-btn,.quantity-btn,.modal-close,.pagination-btn,.social-btn,
+  .zoom-btn,.admin-notification-btn,.featured__tab,.tab-btn,.edit-btn,.tools-pages button) {
+  border-radius:999px;
+}
+body :is(.stat-icon,.stat-card-icon,.benefit-icon,.feature-icon,.feature__icon,
+  .help-icon,.step-number,.admin-avatar,.avatar-circle,.payment-method-icon) {
+  background-image:var(--lens-sheen);
+  box-shadow:var(--lens-light);
+}
+body :is(i[class*="ri-"],button svg,a svg) {
+  filter:drop-shadow(0 1px 0 #ffffff50) drop-shadow(0 1px 2px #4c102222);
+}
+@media (max-width:600px) {
+  .store-tools > :is(button,a) { width:34px; height:34px; }
+  .store-tools { gap:3px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .store-tools > :is(button,a), body :is(.btn,button,.action-card,.admin-card,.stat-card,
+    .order-card,.address-card,.cart-item,.summary-card,.product-card,.product__card,.category__card) {
+    transition:translate .22s ease,scale .18s ease,box-shadow .25s ease,background-color .25s ease,color .2s ease;
+  }
+  body :is(button,a) :is(i,svg) { transition:scale .22s ease; }
+  @media (hover:hover) {
+    .store-tools > :is(button,a):hover, body :is(.btn,.action-btn,.quick-action-btn,.stat-card,.order-card,.address-card):hover {
+      translate:0 -2px;
+      box-shadow:inset 0 1px 2px white,0 8px 18px #74234326;
+    }
+    body :is(button,a):hover :is(i,svg) { scale:1.09; }
+  }
+  body :is(button:enabled,.btn):active { scale:.97; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html { scroll-behavior:auto; }
+  *, *::before, *::after { transition-duration:0s !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+}

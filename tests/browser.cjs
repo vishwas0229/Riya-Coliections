@@ -50,11 +50,18 @@ async function shop(browser) {
   await page.locator('.hero__art').evaluate(img => img.decode());
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('.hero__scroll, .mirror').count(), 0);
+  const titleMotion = () => page.locator('.hero__title span').first().evaluate(el => getComputedStyle(el).animationName);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.equal(await titleMotion(), 'beauty-rise');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await titleMotion(), 'none');
   for (const [width, height] of [[320,568],[390,844],[568,320],[768,1024],[844,390],[1024,768],[1440,900],[1920,1080]]) {
     await page.setViewportSize({ width, height });
     const fits = await page.evaluate(() => {
       const links = [...document.querySelectorAll('.hero a')];
-      return document.documentElement.scrollWidth <= innerWidth && links.length === 3 &&
+      const bottom = document.querySelector('.hero').getBoundingClientRect().bottom;
+      return Math.abs(bottom - innerHeight) < 2 &&
+        document.documentElement.scrollWidth <= innerWidth && links.length === 3 &&
         links.every(link => {
           const rect = link.getBoundingClientRect();
           const href = link.getAttribute('href');
@@ -64,6 +71,7 @@ async function shop(browser) {
     });
     assert.ok(fits, 'Hero and navigation at ' + width);
   }
+  await page.emulateMedia({reducedMotion:'no-preference'});
   console.log('Responsive homepage passed at eight portrait and landscape sizes');
   await page.setViewportSize({width:1280,height:850});
   await page.evaluate(() => localStorage.setItem('riya_cart_data', JSON.stringify({ count: 4, items: [{}] })));
