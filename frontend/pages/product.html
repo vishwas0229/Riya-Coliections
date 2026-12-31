@@ -247,14 +247,14 @@
                             <!-- Ingredients Tab -->
                             <div class="tab-panel" id="ingredients-tab">
                                 <div class="ingredients-content" id="ingredients-content">
-                                    <p>Ingredient information will be displayed here.</p>
+                                    <p>No ingredient list provided.</p>
                                 </div>
                             </div>
 
                             <!-- Usage Tab -->
                             <div class="tab-panel" id="usage-tab">
                                 <div class="usage-content" id="usage-content">
-                                    <p>Usage instructions will be displayed here.</p>
+                                    <p>No usage information provided.</p>
                                 </div>
                             </div>
 
@@ -263,7 +263,22 @@
                                 <div class="reviews-content" id="reviews-content">
                                     <div class="reviews-summary">
                                         <h3>Customer Reviews</h3>
-                                        <p>Reviews feature coming soon!</p>
+                                        <p>Share one review per product after delivery. Your first name will be public.</p>
+                                        <div id="reviews-list"></div>
+                                        <button type="button" class="btn btn--outline" id="more-reviews" hidden>More reviews</button>
+                                        <form id="review-form">
+                                            <label>Rating
+                                                <select name="rating" required>
+                                                    <option value="">Select a rating</option>
+                                                    <option value="5">5 stars</option><option value="4">4 stars</option>
+                                                    <option value="3">3 stars</option><option value="2">2 stars</option>
+                                                    <option value="1">1 star</option>
+                                                </select>
+                                            </label>
+                                            <label>Your review<textarea class="form-input" name="comment" maxlength="800" required></textarea></label>
+                                            <button class="btn btn--primary" type="submit">Post review</button>
+                                        </form>
+                                        <p role="status"></p>
                                     </div>
                                 </div>
                             </div>
@@ -333,6 +348,7 @@
     <script src="../assets/js/components/notifications.js"></script>
     <script src="/assets/js/components/navigation.js"></script>
     <script src="/assets/js/components/search.js"></script>
+    <script src="../assets/js/product-tools.js"></script>
     <script src="../assets/js/product-detail.js"></script>
     <script src="../assets/js/main.js"></script>
 </body>

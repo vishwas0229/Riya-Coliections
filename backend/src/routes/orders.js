@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { auth, admin } from './auth.js';
 import { page, ok, check, number, field } from '../http.js';
 import { query, one, transaction } from '../db.js';
-import { smsEnabled, mobile } from '../services/sms.js';
+import { smsEnabled, mobile, provider } from '../services/sms.js';
 import { enabled, notify } from '../services/mail.js';
 import { cartLines, totals } from '../services/totals.js';
 
@@ -87,6 +87,7 @@ routes.post('/orders', async (req, res) => {
     const alerts = b.sms_updates === true;
     if (alerts) {
       check(smsEnabled, 'SMS unavailable. Refresh checkout.', 409);
+      check(provider !== 'twilio' || buyer.email_verified_at, 'Verify your email before enabling SMS.', 403);
       check(mobile(shippingAddress.phone), 'Use a valid Indian shipping mobile number for SMS.', 422);
     }
     const items = [];
@@ -111,8 +112,14 @@ routes.post('/orders', async (req, res) => {
       [orderNo, uid, key, subtotal, tax, shipping, total, address, field(b.notes, 500, true)],
       db,
     );
-    if (alerts) await query('INSERT INTO order_sms(order_id,phone) VALUES (?,?)',
-      [id, mobile(shippingAddress.phone)], db);
+    if (alerts) {
+      const phone = mobile(shippingAddress.phone);
+      const recent = await one(
+        'SELECT COUNT(*) n FROM order_sms WHERE phone=? AND opted_in_at>NOW()-INTERVAL 1 DAY', [phone], db,
+      );
+      check(recent.n < 5, 'Daily SMS limit reached. Uncheck SMS to place this order.', 429);
+      await query('INSERT INTO order_sms(order_id,phone,provider) VALUES (?,?,?)', [id,phone,provider], db);
+    }
     for (const i of items) {
       await query(
         `INSERT INTO order_items(order_id,product_id,product_name,product_sku,quantity,unit_price,total_price)

@@ -1,4 +1,4 @@
-import { sendSms, smsEnabled } from './sms.js';
+import { sendSms, smsEnabled, provider } from './sms.js';
 import nodemailer from 'nodemailer';
 import { env, required, query, one, transaction } from '../db.js';
 
@@ -82,12 +82,14 @@ async function deliver() {
     // Keep updates for the same recipient and order in sequence during a retry.
     const row = await one(
       `SELECT * FROM store_outbox j WHERE j.sent_at IS NULL AND j.attempts<8
-      AND ((j.channel='email' AND ?=1) OR (j.channel='sms' AND ?=1))
+      AND ((j.channel='email' AND ?=1) OR (j.channel='sms' AND EXISTS (
+        SELECT 1 FROM order_sms opt WHERE opt.order_id=j.order_id AND opt.provider=?
+      )))
       AND j.available_at<=CURRENT_TIMESTAMP AND NOT EXISTS (
         SELECT 1 FROM store_outbox prior WHERE prior.order_id=j.order_id
         AND prior.recipient=j.recipient AND prior.id<j.id AND prior.sent_at IS NULL AND prior.attempts<8
       ) ORDER BY j.id LIMIT 1 FOR UPDATE SKIP LOCKED`,
-      [Number(enabled), Number(smsEnabled)],
+      [Number(enabled), provider],
       db,
     );
     if (row)

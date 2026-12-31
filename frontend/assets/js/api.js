@@ -78,7 +78,7 @@ class ApiClient {
           document.dispatchEvent(new Event('sessionExpired'));
           throw Object.assign(new Error(ERROR_MESSAGES.AUTHENTICATION), { status: 401 });
         case 403:
-          throw new Error(ERROR_MESSAGES.AUTHORIZATION);
+          throw Object.assign(new Error(data.message || ERROR_MESSAGES.AUTHORIZATION), {status:403});
         case 404:
           throw new Error(ERROR_MESSAGES.NOT_FOUND);
         case 408:
@@ -86,7 +86,7 @@ class ApiClient {
         case 500:
           throw new Error(ERROR_MESSAGES.SERVER);
         default:
-          throw new Error(data.message || ERROR_MESSAGES.GENERIC);
+          throw Object.assign(new Error(data.message || ERROR_MESSAGES.GENERIC), {status:response.status});
       }
     }
 
@@ -382,6 +382,7 @@ function viewFields(record) {
 
 function productView(row) {
   const product = viewFields(row);
+  if (row.related_products) product.relatedProducts = row.related_products.map(productView);
   product.images = (row.images || []).map(image => ({...viewFields(image), url: image.image_url || image.url}));
   product.primaryImage = row.primary_image?.url || product.images[0]?.url || APP_CONFIG.IMAGES.PLACEHOLDER;
   product.category = row.category_id ? {id: row.category_id, name: row.category_name} : null;

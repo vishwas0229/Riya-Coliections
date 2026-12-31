@@ -516,6 +516,8 @@ class AdminProductManager {
     // Basic fields
     document.getElementById('productName').value = product.name || '';
     document.getElementById('productBrand').value = product.brand || '';
+    document.getElementById('productIngredients').value = product.ingredients || '';
+    document.getElementById('productUsage').value = product.usageInstructions || '';
     document.getElementById('productDescription').value = product.description || '';
     document.getElementById('productCategory').value = product.category?.id || '';
     document.getElementById('productSku').value = product.sku || '';
@@ -577,7 +579,7 @@ class AdminProductManager {
       
       let response;
       if (this.editingProduct) {
-        // Update existing product
+        productData.previous_stock = this.editingProduct.stockQuantity;
         response = await this.updateProduct(this.editingProduct.id, productData);
       } else {
         // Create new product

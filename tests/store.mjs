@@ -227,7 +227,9 @@ assert.ok(readFileSync('resources' + image.image_url).length > 0);
 assert.equal((await fetch(origin + image.image_url)).headers.get('content-type'), 'image/jpeg');
 await api('GET', '/products/' + draft.id + '/images', undefined, 404);
 assert.equal((await api('GET', '/products?sort=price_desc&category_id=1'))[0].name, 'Face wash');
-await api('PUT', '/admin/products/1', { price: 290 });
+await api('PUT','/admin/products/1',{previous_stock:99,stock_quantity:9},409);
+await api('PUT', '/admin/products/1', { price: 290, ingredients:'Test ingredients', usage_instructions:'Test usage' });
+assert.equal((await api('GET','/products/1')).usage_instructions,'Test usage');
 assert.equal((await api('GET', '/products/1')).price, 290);
 
 await waitUntil(

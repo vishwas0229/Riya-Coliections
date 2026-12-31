@@ -306,7 +306,7 @@ class ProfileManager {
    */
   updateDashboardStats() {
     const totalOrders = this.orders.length;
-    const totalSpent = this.orders.reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
+    const totalSpent = this.orders.filter(o => o.payment_status === 'paid').reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
     const pendingOrders = this.orders.filter(order => 
       ['pending', 'confirmed', 'placed', 'processing', 'shipped', 'out_for_delivery'].includes(order.status)
     ).length;
@@ -584,9 +584,14 @@ class ProfileManager {
       await api.put('/orders/' + id + '/cancel', {});
       document.getElementById('order-detail-modal').classList.remove('active');
       this.loadUpdates();
-      await this.loadDashboardData();
+      await this.loadOverviewData();
       await this.loadOrders();
     } catch (error) {
+      if (error.status === 409) {
+        document.getElementById('order-detail-modal').classList.remove('active');
+        await this.loadOverviewData();
+        await this.loadOrders();
+      }
       this.showError(error.message || 'Could not cancel this order');
     }
   }

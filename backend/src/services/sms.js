@@ -6,6 +6,7 @@ export const smsEnabled = provider !== 'off';
 if (!['off', 'mock', 'twilio'].includes(provider) || (provider === 'mock' && env.APP_ENV === 'production'))
   throw new Error('Use SMS_PROVIDER=off or twilio in production. Mock is for local testing only.');
 if (provider === 'twilio') {
+  required('SMTP_HOST');
   if (!/^AC[a-f0-9]{32}$/i.test(required('TWILIO_ACCOUNT_SID'))) throw new Error('Invalid TWILIO_ACCOUNT_SID');
   required('TWILIO_AUTH_TOKEN');
   required('TWILIO_FROM');

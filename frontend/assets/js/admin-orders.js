@@ -193,6 +193,7 @@ class AdminOrdersManager {
       
       if (data.orders) {
         this.orders = data.orders.map(adminOrder);
+        this.selectedOrders.clear();
         data.pagination.total_orders = data.pagination.total;
         this.totalOrders = data.pagination?.total_orders || 0;
         this.orderStats = {...data.statistics, ...data.statistics.revenue};
@@ -907,6 +908,9 @@ class AdminOrdersManager {
       await this.loadOrders();
 
     } catch (error) {
+      this.hideOrderStatusModal();
+      this.hideOrderDetailModal();
+      await this.loadOrders();
       console.error('Order status update error:', error);
       NotificationManager.show(error.message || 'Failed to update order status', 'error');
     } finally {

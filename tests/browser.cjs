@@ -121,7 +121,16 @@ async function shop(browser) {
       document.querySelectorAll('.product-card').length === 1 &&
       document.querySelector('.product-card').textContent.includes('Serum'),
   );
+  await page.click('.product-card__quick-view');
+  await page.waitForSelector('dialog[open] article');
+  await page.keyboard.press('Escape');
   await page.goto('/pages/product.html?id=1');
+  await page.click('[data-tab="reviews"]');
+  await page.getByText('Excellent',{exact:true}).first().waitFor();
+  await page.click('#compare-btn');
+  await page.waitForSelector('dialog[open] article');
+  await page.keyboard.press('Escape');
+  console.log('Browser product preview, comparison and customer reviews passed');
   await page.click('#wishlist-btn');
   await page.goto('/pages/wishlist.html');
   await page.waitForSelector('#saved-products a');
@@ -209,6 +218,20 @@ async function shop(browser) {
   await page.locator('#ordersTableBody .order-number').first().click();
   await page.waitForSelector('.order-detail-number');
   await page.waitForSelector('#productsTableBody tr td:nth-child(2)', { state: 'attached' });
+  await page.click('#closeOrderDetail');
+  await page.locator('#ordersTableBody button[data-action="status"]').first().click();
+  await page.selectOption('#orderStatusSelect','processing');
+  await Promise.all([
+    page.waitForResponse(r=>r.request().method()==='PUT' && r.url().endsWith('/status')),
+    page.click('#saveOrderStatus')
+  ]);
+  await page.goto('/pages/profile.html#orders');
+  await page.waitForSelector('#orders-container .order-status.processing');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#orders-container button[onclick*="cancelOrder"]').first().click();
+  await page.waitForSelector('#orders-container .order-status.cancelled');
+  assert.equal(await page.locator('#orders-container button[onclick*="cancelOrder"]').count(),0);
+  console.log('Browser admin processing and customer cancellation passed');
   assert.deepEqual(errors, []);
   console.log('Browser shopping flow passed');
 }
