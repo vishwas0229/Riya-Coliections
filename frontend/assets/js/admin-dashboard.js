@@ -144,7 +144,7 @@ class AdminDashboard {
         const adminRoleEl = document.getElementById('adminRole');
         
         if (adminNameEl) {
-          adminNameEl.textContent = admin.name || 'Admin User';
+          adminNameEl.textContent = admin.name || [admin.first_name,admin.last_name].filter(Boolean).join(' ') || 'Admin User';
         }
         
         if (adminRoleEl) {

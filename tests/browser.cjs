@@ -212,6 +212,11 @@ async function shop(browser) {
     await page.click(`.admin-nav-link[data-section="${section}"]`);
     await page.locator(`#${section}Tools .tools-results`).getByText(content, {exact:false}).first().waitFor();
   }
+  await page.locator('#settingsTools summary').first().click();
+  await page.fill('#admin-profile input[name="first_name"]','Owner');
+  await page.fill('#admin-profile input[name="last_name"]','');
+  await page.click('#admin-profile button');
+  await page.waitForFunction(() => document.querySelector('#adminName').textContent === 'Owner');
   console.log('Browser customer management, inventory, analytics, moderation and settings passed');
   await page.click('.admin-nav-link[data-section="orders"]');
   await page.waitForSelector('#ordersTableBody .order-number');

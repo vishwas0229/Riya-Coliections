@@ -54,6 +54,24 @@ const management = (() => {
       case 'settings':
         return `<h3>My account</h3><p>${esc(data.user.email)} · Administrator · ${data.user.email_verified_at ? 'Verified' : 'Unverified'}</p>
           <form id="admin-verify">${!data.user.email_verified_at && data.smtp ? submit('Send verification link') : ''}</form>
+          <details class="tools-profile">
+            <summary>Edit profile</summary>
+            <form id="admin-profile">
+              <label>First name<input name="first_name" required maxlength="100" value="${esc(data.user.first_name)}"></label>
+              <label>Last name (optional)<input name="last_name" maxlength="100" value="${esc(data.user.last_name)}"></label>
+              <label>Phone<input type="tel" name="phone" maxlength="20" value="${esc(data.user.phone)}"></label>
+              ${submit('Save profile')}
+            </form>
+          </details>
+          <details class="tools-profile">
+            <summary>Change password</summary>
+            <form id="admin-password">
+              <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+              <label>New password<input name="new_password" type="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+              <label>Confirm password<input name="confirmation" type="password" required autocomplete="new-password"></label>
+              ${submit('Change and sign out')}
+            </form>
+          </details>
           <h3>Inventory alerts</h3>
           <form id="stock-limit"><label>Flag products with stock at or below
             <input type="number" name="limit" min="0" max="99999" value="${data.low_stock_limit}" required>
@@ -110,7 +128,7 @@ const management = (() => {
       async function update(action, button) {
         button.disabled = true;
         try {
-          await action();
+          if (await action() === false) return;
           NotificationManager.show('Saved successfully', 'success');
           window.adminDashboard.loadDashboardData();
           if (name === 'inventory') window.adminProductManager?.loadProducts();
@@ -134,7 +152,26 @@ const management = (() => {
         const form = e.target;
         const values = new FormData(form);
         const button = form.querySelector('button');
-        if (form.id === 'admin-verify')
+        if (form.id === 'admin-profile') {
+          update(async () => {
+            const result = await request('/auth/profile', 'PUT', Object.fromEntries(values));
+            localStorage.setItem('admin_user_data', JSON.stringify(result.data.user));
+            window.adminDashboard.loadAdminProfile();
+          }, button);
+        } else if (form.id === 'admin-password') {
+          if (values.get('new_password') !== values.get('confirmation')) {
+            NotificationManager.show('New passwords must match.', 'error');
+            return;
+          }
+          update(async () => {
+            await request('/auth/change-password', 'POST', {
+              current_password: values.get('current_password'), new_password: values.get('new_password'),
+            });
+            for (const key of ['admin_auth_token','admin_refresh_token','admin_user_data']) localStorage.removeItem(key);
+            location.replace('admin-login.html');
+            return false;
+          }, button);
+        } else if (form.id === 'admin-verify')
           update(() => request('/auth/resend-verification', 'POST', {}), button);
         else if (form.id === 'stock-limit')
           update(() => request('/settings', 'PUT', {limit:values.get('limit')}), button);

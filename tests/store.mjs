@@ -261,6 +261,25 @@ for (const to of [account.email, 'orders@example.test']) {
 console.log(
   'Temporary SMTP failure, retry, confirmation, owner copies, status changes and COD receipt passed',
 );
+const adminToken = token;
+const other = await api('POST','/auth/register',{...account,email:'second@example.test'},201);
+const third = await api('POST','/orders',{...orderInput,checkout_key:randomUUID(),sms_updates:false},201);
+token = other.tokens.access_token;
+await api('PUT','/orders/'+third.id+'/cancel',{},404);
+assert.deepEqual(await api('GET','/notifications'),[]);
+token = adminToken;
+await api('PUT','/orders/'+third.id+'/status',{status:'cancelled'});
+assert.equal(sql(`SELECT COUNT(*) FROM store_outbox WHERE channel='sms' AND order_id=${third.id}`),'0');
+assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'),'3');
+await api('PUT','/admin/customers/'+other.user.id,{active:false});
+token = other.tokens.access_token;
+await api('GET','/auth/profile',undefined,401);
+token = adminToken;
+await api('PUT','/admin/customers/'+other.user.id,{active:true});
+token = other.tokens.access_token;
+await api('GET','/auth/profile',undefined,401);
+token = adminToken;
+console.log('Order privacy, administrator cancellation, SMS opt-out and session revocation passed');
 await api('POST', '/auth/forgot-password', { email: account.email }, 202);
 const reset = () => readMail().find((m) => m.to === account.email && m.body.includes('#reset='));
 await waitUntil(reset);

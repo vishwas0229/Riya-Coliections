@@ -211,6 +211,10 @@ body .admin-login-card { background:#fff; }
   background: white;
   box-shadow: var(--shadow);
 }
+.tools-profile { margin-block: 1rem; }
+.tools-profile summary { cursor: pointer; font-weight: 600; }
+.tools-profile input { display: block; margin-top: .35rem; width: 100%; }
+.tools-profile form { margin-top: 1rem; align-items: flex-end; }
 .management h3 { margin-block: 1.5rem .65rem; }
 .management p { margin-bottom: .75rem; overflow-wrap: anywhere; }
 .management form, .tools-pages {
