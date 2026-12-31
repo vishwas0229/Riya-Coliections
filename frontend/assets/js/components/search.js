@@ -60,17 +60,21 @@
     const image = document.createElement('img');
     image.alt = '';
     image.src = product.primaryImage || '/assets/logo.svg';
+    const feedback = document.createElement('span');
+    feedback.setAttribute('role', 'status');
     const add = button('Add to cart', async () => {
       if (!requireCartLogin()) return;
       add.disabled = true;
       try {
         await ApiService.cart.add({ productId: product.id, quantity: 1 });
+        feedback.remove();
         add.textContent = 'Added';
         setTimeout(() => { add.textContent = 'Add to cart'; add.disabled = false; }, 1100);
       } catch (error) {
         add.textContent = 'Try again';
         add.disabled = false;
-        link.title = error.message;
+        feedback.textContent = error.message;
+        row.after(feedback);
       }
     });
     add.className = 'search-suggestion__quick-add';
@@ -89,7 +93,7 @@
     results.textContent = 'Searching…';
     timer = setTimeout(async () => {
       try {
-        const response = await ApiService.products.search(query, { limit: 6 });
+        const response = await ApiService.products.search(query, { limit: APP_CONFIG.SEARCH.MAX_SUGGESTIONS });
         if (id !== request) return;
         const products = response.data.products;
         results.replaceChildren(...products.map(productRow));
@@ -97,7 +101,7 @@
       } catch {
         if (id === request) results.textContent = 'Could not load suggestions. Try again.';
       }
-    }, 240);
+    }, APP_CONFIG.SEARCH.DEBOUNCE_DELAY);
   }
   function open() {
     dialog.showModal();

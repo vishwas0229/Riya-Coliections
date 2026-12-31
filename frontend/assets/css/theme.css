@@ -41,6 +41,7 @@ body :is(a, button, input, textarea, select, [tabindex]):focus-visible {
 }
 body .btn, body .form-input, body .form-select { border-radius:var(--border-radius); }
 body .btn { font:600 .94rem/1.35 var(--body-font); min-height:44px; letter-spacing:0; text-transform:none; }
+body .btn--full { width:100%; }
 body .btn--primary { color:white; background:var(--primary-color); border-color:var(--primary-color); box-shadow:none; }
 body .btn--primary:hover { background:var(--primary-color-dark); color:white; }
 body .btn--outline { border:1px solid var(--primary-color); color:var(--primary-color); background:white; }

@@ -127,6 +127,16 @@ async function shop(browser) {
   assert.equal(writes, 1);
   await page.goto('/pages/cart.html');
   await page.waitForSelector('#cart-items-list .quantity-input');
+  await page.click('#cart-items-list .wishlist-btn');
+  await page.waitForSelector('#cart-empty');
+  await page.goto('/pages/wishlist.html');
+  assert.equal(await page.locator('#saved-products li').count(), 1);
+  await page.click('#saved-products a');
+  await page.waitForURL('**/product.html?id=1');
+  await page.click('#add-to-cart-btn');
+  await page.waitForFunction(() => document.querySelector('#cart-count').textContent === '1');
+  await page.click('#bag-link');
+  await page.waitForSelector('#cart-items-list .quantity-input');
   await page.reload();
   await page.click('#checkout-btn');
   await page.waitForURL('**/checkout.html');
@@ -140,7 +150,10 @@ async function shop(browser) {
   await page.click('#place-order-btn');
   await page.waitForSelector('#order-confirmation-details .info-value');
   await page.goto('/pages/profile.html#orders');
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForSelector('.order-number');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.locator('.order-actions button').first().click();
   await page.waitForSelector('#order-detail-modal.active .order-totals');
   await page.goto('/pages/product.html?id=1');
@@ -160,7 +173,11 @@ async function shop(browser) {
   await page.click('#loginBtn');
   await page.waitForURL('**/admin-dashboard.html');
   await page.waitForSelector('#recentOrdersBody tr td:nth-child(2)');
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.click('#admin-menu-toggle');
   await page.click('.admin-nav-link[data-section="products"]');
+  assert.equal(await page.getAttribute('#admin-menu-toggle', 'aria-expanded'), 'false');
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.locator('#productsTableBody .action-btn--edit').first().click();
   await page.fill('#productPrice', '349');
   const [edit] = await Promise.all([

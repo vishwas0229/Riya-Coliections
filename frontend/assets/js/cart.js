@@ -379,12 +379,12 @@ class CartPage {
   /**
    * Remove item from cart
    */
-  async removeItem(productId) {
+  async removeItem(productId, message = 'Item removed from cart') {
     try {
       this.cartData = (await ApiService.cart.remove(productId)).data;
       this.updateCartSummary();
       this.renderCart();
-      this.showSuccess('Item removed from cart');
+      this.showSuccess(message);
       
     } catch (error) {
       console.error('Error removing item:', error);
@@ -399,11 +399,13 @@ class CartPage {
    * Move item to wishlist
    */
   async moveToWishlist(productId) {
+    if (!requireCartLogin()) return;
     try {
-      // This would integrate with wishlist functionality
-      // For now, just remove from cart
-      await this.removeItem(productId);
-      this.showSuccess('Item moved to wishlist');
+      const key = Wishlist.key();
+      if (!key) throw new Error('Sign in again');
+      const ids = Wishlist.ids();
+      if (!ids.includes(productId)) localStorage.setItem(key, JSON.stringify([...ids, productId]));
+      await this.removeItem(productId, 'Item moved to wishlist');
       
     } catch (error) {
       console.error('Error moving to wishlist:', error);

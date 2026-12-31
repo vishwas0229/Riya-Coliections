@@ -87,6 +87,7 @@
     }
   }
   activeLink();
+  window.matchMedia('(max-width: 920px)').addEventListener('change', closeMenus);
   window.addEventListener('hashchange', activeLink);
 
   function renderAccount() {
@@ -116,7 +117,7 @@
   if (isAuthenticated() && !/\/(cart|checkout|login|register|forgot-password)\.html$/.test(location.pathname)) {
     api.get(API_CONFIG.ENDPOINTS.CART.GET).then(response => {
       if (!revision) setCount(response.data.count);
-    }).catch(() => setCount(0));
+    }).catch(() => { if (!revision) setCount(0); });
   }
   window.addEventListener('pageshow', event => {
     if (event.persisted) location.reload();
@@ -127,7 +128,9 @@
 
   const params = new URLSearchParams(location.search);
   if (params.get('reason') === 'cart' && document.querySelector('.auth-card')) {
-    document.querySelector('.auth-subtitle').textContent = 'Sign in to use your cart. You’ll return to your previous page.';
+    document.querySelector('.auth-subtitle').textContent = document.querySelector('#register-form')
+      ? 'Create an account to use your cart. You’ll return to your previous page.'
+      : 'Sign in to use your cart. You’ll return to your previous page.';
     const alternate = document.querySelector('.auth-switch-link');
     if (alternate) alternate.search = params.toString();
   }

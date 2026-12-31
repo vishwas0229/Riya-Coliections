@@ -835,24 +835,27 @@
 /*=============== RESPONSIVE ===============*/
 @media screen and (max-width: 968px) {
   .dashboard-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
   
   .dashboard-sidebar {
     position: static;
-    order: 2;
+    min-width: 0;
+    padding: .55rem;
   }
   
   .sidebar-menu {
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
     gap: 0.25rem;
   }
   
   .sidebar-link {
     white-space: nowrap;
-    min-width: auto;
+    gap: .4rem;
+    padding: .55rem .65rem;
+    font-size: .87rem;
   }
   
   .profile-hero__content {
@@ -883,6 +886,8 @@
     padding: 1rem 0;
   }
   
+  .order-header, .order-actions { flex-wrap: wrap; gap: .6rem; }
+  .order-number, .order-detail-value { overflow-wrap: anywhere; }
   .tab-content {
     padding: 1rem;
   }

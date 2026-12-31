@@ -874,14 +874,25 @@
   margin: 0 auto;
 }
 
+#admin-menu-toggle {
+  display: none;
+  width: 40px;
+  height: 40px;
+  color: var(--admin-primary);
+  font-size: 1.5rem;
+}
+
 /*=============== RESPONSIVE DESIGN ===============*/
 @media screen and (max-width: 1024px) {
+  #admin-menu-toggle { display: block; }
   .admin-sidebar {
+    visibility: hidden;
     transform: translateX(-100%);
     transition: transform var(--transition-normal);
   }
   
   .admin-sidebar.show {
+    visibility: visible;
     transform: translateX(0);
   }
   
@@ -903,6 +914,8 @@
     padding: 0 1rem;
   }
   
+  .admin-header-actions { gap: .5rem; }
+  .admin-profile-info { display: none; }
   .admin-brand-text {
     display: none;
   }
