@@ -30,7 +30,7 @@ async function shop(browser) {
       ? route.continue()
       : route.abort(),
   );
-  const buyer = { firstName: 'Demo', lastName: 'Customer', phone: '9876543210' };
+  const buyer = { firstName: 'Demo', phone: '9876543210' };
   const credentials = { email: 'shopper@example.com', password: 'Test!1' + randomUUID() };
   async function fill(fields) {
     for (const [name, value] of Object.entries(fields)) await page.fill('[name="' + name + '"]', value);
@@ -74,12 +74,21 @@ async function shop(browser) {
   await page.locator('#terms-agreement').evaluate((el) => el.click());
   await page.click('#register-btn');
   await page.waitForFunction(() => !!localStorage.riya_auth_token);
+  const { readFileSync } = require('node:fs');
+  const verification = readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\\n')
+    .map(line => JSON.parse(line)).find(m => m.to === credentials.email && m.body.includes('#verify='));
+  assert.ok(verification);
+  const verifyUrl = new URL(verification.body.trim().split('\\n').at(-1));
+  assert.equal(verifyUrl.origin, origin);
+  await page.goto(verifyUrl.href);
+  await page.click('#verify-email');
+  await page.getByRole('heading', {name:'Email verified'}).waitFor();
+  console.log('Browser single-name registration and email verification passed');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/pages/forgot-password.html');
   await page.fill('#email', credentials.email);
   await page.click('#reset-btn');
   await page.waitForSelector('#reset-success');
-  const { readFileSync } = require('node:fs');
   let reset;
   for (let i = 0; i < 50 && !reset; i++) {
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -147,6 +156,7 @@ async function shop(browser) {
   assert.equal(await page.locator('input[name="paymentMethod"]').count(), 1);
   assert.equal(await page.locator('input[name="paymentMethod"]:checked').inputValue(), 'cod');
   await page.click('#continue-to-review');
+  await page.check('#sms-updates');
   await page.click('#place-order-btn');
   await page.waitForSelector('#order-confirmation-details .info-value');
   await page.goto('/pages/profile.html#orders');

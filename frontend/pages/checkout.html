@@ -56,6 +56,12 @@
         <!-- Checkout Content -->
         <section class="checkout-section">
             <div class="container">
+                <div id="verification-warning" hidden class="account-notice" role="status">
+                    <strong>Verify your email to place an order</strong>
+                    <p>Check your inbox, then reload this page. Your cart is saved.</p>
+                    <a class="btn btn--outline" href="/pages/profile.html">Resend link from My Profile</a>
+                    <button type="button" class="btn btn--primary" id="check-verification">Check again</button>
+                </div>
                 <!-- Loading State -->
                 <div class="checkout-loading" id="checkout-loading">
                     <div class="loading-content">
@@ -133,12 +139,11 @@
                                                     <div class="form-error" id="first-name-error"></div>
                                                 </div>
                                                 <div class="form-group">
-                                                    <label for="last-name" class="form-label">Last Name *</label>
+                                                    <label for="last-name" class="form-label">Last Name (optional)</label>
                                                     <input type="text" 
                                                            id="last-name" 
                                                            name="lastName" 
-                                                           class="form-input" 
-                                                           required
+                                                           class="form-input"
                                                            autocomplete="family-name">
                                                     <div class="form-error" id="last-name-error"></div>
                                                 </div>
@@ -366,6 +371,10 @@
                                     </div>
                                 </div>
 
+                                <div class="account-notice" hidden id="sms-consent">
+                                    <label><input type="checkbox" id="sms-updates"> Send order updates by SMS to my shipping mobile number.</label>
+                                    <small id="sms-mode"></small>
+                                </div>
                                 <div class="step-actions">
                                     <button class="btn btn--outline" id="back-to-payment">
                                         <i class="ri-arrow-left-line"></i>

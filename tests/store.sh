@@ -8,6 +8,7 @@ export PORT=8010 HOST=127.0.0.1 APP_URL=http://127.0.0.1:8010
 export STORE_NOTIFY_EMAIL=orders@example.test
 export STORE_TEST_PASSWORD="Test!1$(openssl rand -hex 14)"
 export MAIL_CAPTURE=$(mktemp)
+export SMS_PROVIDER=mock SMS_CAPTURE=$(mktemp)
 node backend/scripts/migrate.js
 node backend/scripts/migrate.js
 npm run thumbnails
@@ -19,7 +20,7 @@ node tests/smtp.mjs &
 smtp=$!
 node backend/src/index.js &
 server=$!
-trap 'kill "$server" "$smtp" 2>/dev/null || true; rm -f "$MAIL_CAPTURE" "$legacy"' EXIT
+trap 'kill "$server" "$smtp" 2>/dev/null || true; rm -f "$SMS_CAPTURE" "$MAIL_CAPTURE" "$legacy"' EXIT
 curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$APP_URL/api/health" >/dev/null
 curl -fsS "$APP_URL/uploads/${legacy##*/}" | cmp - "$legacy"
 echo 'Legacy upload URL preserved'

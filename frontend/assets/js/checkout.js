@@ -77,6 +77,18 @@ class CheckoutPage {
   async init() {
     try {
       if (!requireCartLogin()) return;
+      const { user, verification_required, sms_provider } = (await ApiService.auth.getProfile()).data;
+      if (verification_required && !user.emailVerifiedAt) {
+        this.elements.checkoutLoading.style.display = 'none';
+        document.getElementById('verification-warning').hidden = false;
+        document.getElementById('check-verification').onclick = () => location.reload();
+        return;
+      }
+      if (sms_provider && sms_provider !== 'off') {
+        document.getElementById('sms-consent').hidden = false;
+        document.getElementById('sms-mode').textContent = sms_provider === 'mock'
+          ? 'Preview mode only. No SMS will be sent.' : 'India numbers only. Applies to this order.';
+      }
       this.bindEvents();
       const methods = (await api.get('/payments/methods')).data;
       for (const radio of this.elements.paymentRadios) {
@@ -487,7 +499,6 @@ class CheckoutPage {
           break;
           
         case 'firstName':
-        case 'lastName':
           if (!/^[a-zA-Z\s]{2,}$/.test(value)) {
             isValid = false;
             errorMessage = 'Please enter a valid name (minimum 2 characters)';
@@ -843,6 +854,7 @@ class CheckoutPage {
         })),
         shipping_address_id: this.shippingAddress.id,
         payment_method: 'cod',
+        sms_updates: document.getElementById('sms-updates').checked,
         coupon_code: this.cartData.couponCode || null,
         notes: null
       };

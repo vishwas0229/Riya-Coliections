@@ -6,7 +6,7 @@ export function number(value, min = 1, max = 2147483647) {
   return Number(value);
 }
 export function field(value, max = 100, optional = false) {
-  if (optional && (value == null || value === '')) return null;
+  if (optional && (value == null || (typeof value === 'string' && !value.trim()))) return null;
   check(
     typeof value === 'string' && value.trim().length && value.length <= max && !/[<>\x00-\x08]/.test(value),
     'Invalid or missing field',

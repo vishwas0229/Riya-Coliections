@@ -64,9 +64,21 @@ assert.equal((await api('GET', '/products')).length, 2);
 await api('GET', '/products/featured');
 await api('GET', '/products/search?q=Serum');
 await api('GET', '/categories');
+const readMail = () =>
+  readFileSync(process.env.MAIL_CAPTURE, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+async function waitUntil(fn) {
+  for (let i = 0; i < 100; i++) {
+    if (fn()) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error('Expected local SMTP delivery did not arrive');
+}
 const account = {
   first_name: 'Demo',
-  last_name: 'Buyer',
   email: 'buyer@example.com',
   password: process.env.STORE_TEST_PASSWORD,
 };
@@ -86,7 +98,6 @@ await api('PUT', '/cart/update', { productId: 1, quantity: 2 });
 assert.equal((await api('GET', '/cart')).items[0].quantity, 2);
 const address = {
   firstName: 'Demo',
-  lastName: 'Buyer',
   phone: '9876543210',
   addressLine1: 'Test Road',
   city: 'Delhi',
@@ -108,6 +119,7 @@ await api('POST', '/addresses', { ...address, isDefault: false, isSaved: false }
 assert.equal((await api('GET', '/addresses')).addresses.length, 1);
 const orderInput = {
   payment_method: 'cod',
+  sms_updates: true,
   shipping_address_id: saved.id,
   items: [{ product_id: 1, quantity: 2 }],
   checkout_key: randomUUID(),
@@ -115,6 +127,22 @@ const orderInput = {
 await api('POST', '/orders', { ...orderInput, payment_method: 'razorpay' }, 422);
 await api('POST', '/payments/razorpay/create', {}, 404);
 assert.equal(sql('SELECT COUNT(*) FROM orders'), '0');
+assert.equal(user.user.last_name, '');
+assert.equal(saved.last_name, '');
+await api('POST', '/orders', orderInput, 403);
+await api('POST', '/auth/resend-verification', {}, 429);
+function verification() {
+  return readMail().filter(m => m.to === account.email && m.body.includes('#verify='))
+    .map(m => ({token: m.body.match(/#verify=([a-f0-9]{64})/)[1]}));
+}
+assert.equal(verification().length, 1);
+sql('UPDATE email_verifications SET created_at=NOW()-INTERVAL 1 HOUR,expires_at=NOW()-INTERVAL 1 MINUTE');
+await api('POST', '/auth/verify-email', verification()[0], 400);
+await api('POST', '/auth/resend-verification', {}, 202);
+await api('POST', '/auth/verify-email', verification()[0], 400);
+await api('POST', '/auth/verify-email', verification()[1]);
+await api('POST', '/auth/verify-email', verification()[1], 400);
+assert.ok((await api('GET', '/auth/profile')).user.email_verified_at);
 const order = await api('POST', '/orders', orderInput, 201);
 assert.equal(order.total_amount, 590);
 await api('POST', '/orders', { ...orderInput, items: [{ product_id: 1, quantity: 1 }] }, 409);
@@ -129,6 +157,10 @@ await api('GET', '/orders');
 await api('GET', '/orders/' + order.id);
 const second = await api('POST', '/orders', { ...orderInput, checkout_key: randomUUID() }, 201);
 assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '1');
+sql("UPDATE users SET role='admin' WHERE id=1");
+await api('PUT', '/orders/2/status', {status:'processing'});
+sql("UPDATE users SET role='customer' WHERE id=1");
+assert.equal((await api('GET','/orders/2')).can_cancel, true);
 await api('PUT', '/orders/' + second.id + '/cancel', {});
 await api('PUT', '/orders/' + second.id + '/cancel', {}, 409);
 assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '3');
@@ -142,7 +174,14 @@ await api('GET', '/admin/orders');
 await api('GET', '/admin/users');
 await api('GET', '/admin/dashboard');
 await api('PUT', '/payments/cod/confirm/1', {}, 400);
-for (const status of ['processing', 'shipped', 'delivered']) await api('PUT', '/orders/1/status', { status });
+await api('PUT', '/orders/1/status', {status:'processing'});
+await api('PUT', '/orders/1/status', {status:'shipped', tracking_number:'TEST-123'});
+const shipped = await api('GET', '/orders/1');
+assert.equal(shipped.tracking_number, 'TEST-123');
+assert.equal(shipped.can_cancel, false);
+await api('PUT', '/orders/1/cancel', {}, 409);
+await api('PUT', '/orders/1/status', {status:'cancelled'}, 409);
+await api('PUT', '/orders/1/status', {status:'delivered'});
 await api('PUT', '/payments/cod/confirm/1', {});
 assert.equal((await api('GET', '/orders/1')).payment_status, 'paid');
 const draft = await api(
@@ -175,25 +214,23 @@ assert.equal((await api('GET', '/products?sort=price_desc&category_id=1'))[0].na
 await api('PUT', '/admin/products/1', { price: 290 });
 assert.equal((await api('GET', '/products/1')).price, 290);
 
-const readMail = () =>
-  readFileSync(process.env.MAIL_CAPTURE, 'utf8')
-    .trim()
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-async function waitUntil(fn) {
-  for (let i = 0; i < 100; i++) {
-    if (fn()) return;
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error('Expected local SMTP delivery did not arrive');
-}
 await waitUntil(
   () => sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=1 AND last_error IS NOT NULL') === '1',
 );
 // Fast-forward the failed job in the disposable database.
 sql('UPDATE store_outbox SET available_at=NOW() WHERE last_error IS NOT NULL');
-await waitUntil(() => sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL') === '14');
+await waitUntil(() => sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL') === '23');
+const messages = readFileSync(process.env.SMS_CAPTURE,'utf8').trim().split('\\n').map(line=>JSON.parse(line));
+assert.equal(messages.length, 7);
+assert.ok(messages.every(m=>m.to==='+919876543210'));
+const updates = (id) => messages.filter(m=>m.body.includes(id)).map(m=>m.body.match(/is (\\w+)/)[1]);
+assert.deepEqual(updates(order.order_number), ['confirmed','processing','shipped','delivered']);
+assert.deepEqual(updates(second.order_number), ['confirmed','processing','cancelled']);
+const inbox = await api('GET', '/notifications');
+assert.equal(inbox.length, 8);
+await api('PUT', '/notifications/read', {through:inbox[0].id});
+assert.ok((await api('GET', '/notifications')).every(n=>!n.is_read));
+console.log('Verified email, optional surname, pre-shipment cancellation, stock, inbox and SMS passed');
 assert.equal(sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=2 AND last_error IS NULL'), '1');
 assert.equal(sql('SELECT COUNT(*) FROM orders'), '2');
 for (const to of [account.email, 'orders@example.test']) {

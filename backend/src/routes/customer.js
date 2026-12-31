@@ -4,7 +4,18 @@ import { number, field, check, ok } from '../http.js';
 import { query, one, transaction } from '../db.js';
 
 const routes = Router();
-routes.use(['/cart', '/addresses'], auth);
+routes.use(['/cart', '/addresses', '/notifications'], auth);
+routes.get('/notifications', async (req, res) => {
+  const rows = await query(
+    'SELECT id,title,is_read,created_at,data FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 25',
+    [req.user.id],
+  );
+  ok(res, rows);
+});
+routes.put('/notifications/read', async (req, res) => {
+  await query('UPDATE notifications SET is_read=1 WHERE user_id=? AND id<=?', [req.user.id,number(req.body.through)]);
+  ok(res);
+});
 async function cart(req, res) {
   const items = await query(
     `SELECT c.product_id,c.quantity,p.name,p.brand,p.sku,p.price,
@@ -86,7 +97,7 @@ async function saveAddress(req, res) {
     const values = {
       user_id: uid,
       first_name: field(data.first_name),
-      last_name: field(data.last_name),
+      last_name: field(data.last_name, 100, true) ?? '',
       address_line1: field(data.address_line1, 255),
       address_line2: field(data.address_line2, 255, true),
       type: field(data.type || 'home'),

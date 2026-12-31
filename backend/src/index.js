@@ -36,7 +36,7 @@ app.use(
   },
 );
 app.get('/api/health', async (req, res) => {
-  await one('SELECT id FROM store_outbox LIMIT 1');
+  await one('SELECT id,channel FROM store_outbox LIMIT 1');
   ok(res, { status: 'healthy', database: 'connected', smtp: enabled ? 'configured' : 'disabled' });
 });
 app.use('/api', accounts, products, customer, orders);
@@ -95,7 +95,7 @@ app.use((err, req, res, next) => {
     });
 });
 
-await one('SELECT id FROM store_outbox LIMIT 1');
+await one('SELECT id,channel FROM store_outbox LIMIT 1');
 const timer = startMailer();
 const server = app.listen(port, env.HOST || '127.0.0.1', () =>
   console.log('Riya Collections listening on port', port),

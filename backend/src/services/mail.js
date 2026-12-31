@@ -1,3 +1,4 @@
+import { sendSms, smsEnabled } from './sms.js';
 import nodemailer from 'nodemailer';
 import { env, required, query, one, transaction } from '../db.js';
 
@@ -39,6 +40,7 @@ export async function notify(db, order, event, items = []) {
   const paid = order.payment_status === 'paid';
   const text = [
     `Order ${order.order_number} is ${event}.`,
+    ...(event === 'shipped' && order.tracking_number ? ['Tracking number: ' + order.tracking_number] : []),
     ...lines,
     `Total ₹${Number(order.total_amount).toFixed(2)}`,
     order.status === 'cancelled'
@@ -48,6 +50,16 @@ export async function notify(db, order, event, items = []) {
         : 'Cash on delivery. Please pay at delivery.',
     env.APP_URL + '/pages/profile.html#orders',
   ].join('\n');
+  if (order.status === event) {
+    const subscription = await one('SELECT phone FROM order_sms WHERE order_id=?', [order.id], db);
+    if (subscription) {
+      const body = `Riya Collections: Order ${order.order_number} is ${event}.${event === 'cancelled' ? ' No payment due.' : ''}`;
+      await query(
+        "INSERT INTO store_outbox(channel,order_id,event_key,recipient,subject,body) VALUES ('sms',?,?,?,?,?)",
+        [order.id, `${order.id}-${event}-sms`, subscription.phone, title, body], db,
+      );
+    }
+  }
   const recipients = new Set([customer.email]);
   if (env.STORE_NOTIFY_EMAIL) recipients.add(env.STORE_NOTIFY_EMAIL);
   let n = 0;
@@ -70,11 +82,12 @@ async function deliver() {
     // Keep updates for the same recipient and order in sequence during a retry.
     const row = await one(
       `SELECT * FROM store_outbox j WHERE j.sent_at IS NULL AND j.attempts<8
+      AND ((j.channel='email' AND ?=1) OR (j.channel='sms' AND ?=1))
       AND j.available_at<=CURRENT_TIMESTAMP AND NOT EXISTS (
         SELECT 1 FROM store_outbox prior WHERE prior.order_id=j.order_id
         AND prior.recipient=j.recipient AND prior.id<j.id AND prior.sent_at IS NULL AND prior.attempts<8
       ) ORDER BY j.id LIMIT 1 FOR UPDATE SKIP LOCKED`,
-      [],
+      [Number(enabled), Number(smsEnabled)],
       db,
     );
     if (row)
@@ -87,22 +100,24 @@ async function deliver() {
   });
   if (!job) return false;
   try {
-    await send(job.recipient, job.subject, job.body, job.event_key);
-    await query('UPDATE store_outbox SET sent_at=NOW(),last_error=NULL WHERE id=?', [job.id]);
+    let providerId = null;
+    if (job.channel === 'sms') providerId = await sendSms(job.recipient, job.body);
+    else await send(job.recipient, job.subject, job.body, job.event_key);
+    await query('UPDATE store_outbox SET sent_at=NOW(),last_error=NULL,provider_id=? WHERE id=?', [providerId, job.id]);
   } catch (err) {
-    const code = String(err.code || 'SMTP_ERROR').slice(0, 64);
+    const code = String(err.code || 'DELIVERY_ERROR').slice(0, 64);
     await query('UPDATE store_outbox SET last_error=?,available_at=TIMESTAMPADD(MINUTE,?,NOW()) WHERE id=?', [
       code,
       2 ** job.attempts,
       job.id,
     ]);
-    console.warn('Mail retry scheduled', job.id, code);
+    console.warn('Notification retry scheduled', job.id, code);
   }
   return true;
 }
 
 export function startMailer() {
-  if (!enabled) {
+  if (!enabled && !smsEnabled) {
     console.warn('SMTP not configured. Order messages stay queued.');
     return;
   }
