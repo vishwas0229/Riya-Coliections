@@ -42,6 +42,40 @@ Open [the store](http://127.0.0.1:8000/) and check [API health](http://127.0.0.1
 
 Register a customer using the storefront. For a fresh installation, verify the owner account yourself, then grant its exact user ID the `admin` role in MySQL. Existing admin accounts retain their roles. Sign in at [/admin](http://127.0.0.1:8000/admin).
 
+## Upgrading the Node store on Windows
+
+Back up the existing database and uploads. Keep your current private `.env`. After updating the source, stop Node and run these commands from the project root.
+
+```cmd
+npm ci
+npm run migrate
+npm start
+```
+
+Migrations 008 through 010 add notification channels, SMS preferences, tracking numbers, store preferences, reviews and product details. Existing orders do not opt into SMS. Do not reset the database or run the demo seed on a live store.
+
+## Accounts and orders
+
+- First name is required. Last name is optional for signup, profile, saved addresses and checkout.
+- With SMTP configured, new users receive a verification link. Click **Verify email** within 30 minutes. A new link invalidates the previous one. Existing users can request a link in **My Profile**, or **Settings** for an admin. Allow 60 seconds between requests.
+- Unverified accounts can browse, sign in and manage previous orders. Checkout requires verification when SMTP is configured. Local development without SMTP skips the checkout check and leaves accounts unverified. Production requires SMTP and an HTTPS `APP_URL`.
+- Customers can cancel their own unpaid COD orders in **My Profile → Order History**. Admins use **Orders → Cancel order**. Pending, confirmed and processing orders qualify. Shipping closes cancellation. Successful cancellation releases stock once. Admins can include a tracking number when shipping.
+- The account overview lists recent updates. Customers can review each delivered product once. Admins can edit their profile, change their password, moderate reviews, update stock, set the low stock alert threshold, view order analytics and manage customer access. Deactivation revokes active sessions.
+
+## Order SMS
+
+SMS is optional per order. Choose one mode in your private `.env` and restart Node.
+
+| Setting | Behavior |
+| --- | --- |
+| `SMS_PROVIDER=off` | Default. Hides the checkbox and pauses SMS jobs. |
+| `SMS_PROVIDER=mock` | Local preview in the Node console with a masked phone number. Never sends to a phone. Blocked in production. |
+| `SMS_PROVIDER=twilio` | Live [Twilio messages](https://www.twilio.com/docs/messaging/api/message-resource). Configure SMTP, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM` with a sender enabled for your destination. Check provider requirements and costs first. |
+
+At checkout, select **Send order updates by SMS** on the review step. Use an Indian shipping mobile number (ten digits or +91). The store limits subscriptions to five orders per number per day. Confirmation, processing, shipping, delivery and cancellation create separate jobs. SMS excludes payment receipts. Preview subscriptions stay isolated from live delivery. Use a separate test database.
+
+**Admin → Settings** reports the email and SMS queue. The worker attempts delivery up to eight times. Submitted means the provider accepted the message or a mock preview was recorded. Handset delivery is not tracked. Check provider logs before retrying an uncertain delivery to avoid duplicates. Never commit credentials.
+
 ## SMTP email
 
 | Setting | Value |
@@ -59,7 +93,7 @@ Customers receive order confirmation, status changes, cancellations and COD rece
 
 ## Tests
 
-- `npm test` runs pricing, cart validation and bcrypt compatibility checks without MySQL.
+- `npm test` runs pricing, cart validation, SMS formatting, simulated provider and bcrypt compatibility checks without MySQL.
 - The [integration workflow](.github/workflows/store.yml) installs from the lockfile and runs link, MySQL, API, local SMTP and Chrome checks. It also seeds and restores the demo database. `npm run test:store` is for an isolated Linux test environment with a disposable `riya_ci` database. See the workflow for exact environment settings.
 
 The [deployment guide](docs/deployment.md) covers backups, migration, deployment and rollback.

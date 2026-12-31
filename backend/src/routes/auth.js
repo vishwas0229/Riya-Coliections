@@ -5,13 +5,14 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env, required, one, query, transaction } from '../db.js';
 import { ok, check, field, email } from '../http.js';
+import { provider } from '../services/sms.js';
 import { send, enabled } from '../services/mail.js';
 
 const secret = required('JWT_SECRET');
 if (secret.length < 32) throw new Error('Set a strong JWT_SECRET of at least 32 characters');
 const digest = (s) => createHash('sha256').update(s).digest('hex');
 const token = () => randomBytes(32).toString('hex');
-const columns = 'u.id,u.first_name,u.last_name,u.email,u.phone,u.role,u.created_at';
+const columns = 'u.id,u.first_name,u.last_name,u.email,u.phone,u.role,u.created_at,u.email_verified_at';
 const publicUser = async (id, db) =>
   one(`SELECT ${columns} FROM users u WHERE u.id=? AND u.is_active=1`, [id], db);
 const credentials = { issuer: 'riya-store', audience: 'storefront' };
@@ -70,6 +71,51 @@ const limit = rateLimit({
   limit: 30,
   message: { success: false, message: 'Try again later' },
 });
+async function issueVerification(user) {
+  const key = token();
+  await transaction(async (db) => {
+    const account = await one('SELECT email_verified_at,email FROM users WHERE id=? FOR UPDATE', [user.id], db);
+    check(account && !account.email_verified_at && account.email === user.email, 'Already verified or account changed', 409);
+    const recent = await one(
+      'SELECT id FROM email_verifications WHERE user_id=? AND created_at>NOW()-INTERVAL 60 SECOND',
+      [user.id], db,
+    );
+    check(!recent, 'Wait a minute before requesting another verification email.', 429);
+    await query('DELETE FROM email_verifications WHERE user_id=?', [user.id], db);
+    await query('INSERT INTO email_verifications(user_id,token,expires_at) VALUES (?,?,NOW()+INTERVAL 30 MINUTE)',
+      [user.id, digest(key)], db);
+  });
+  try {
+    await send(user.email, 'Verify your Riya Collections email',
+      'Confirm your email within 30 minutes. If you did not sign up, ignore this message.\n' +
+      env.APP_URL + '/pages/verify-email.html#verify=' + key);
+  } catch {
+    check(false, 'Could not send the email. Try again in a minute.', 503);
+  }
+}
+routes.post('/auth/resend-verification', auth, limit, async (req, res) => {
+  check(enabled, 'Email delivery is unavailable', 503);
+  await issueVerification(req.user);
+  ok(res, null, 202);
+});
+routes.post('/auth/verify-email', limit, async (req, res) => {
+  const hash = digest(field(req.body.token));
+  const invalid = 'Invalid or expired link. Request another email from My Profile.';
+  await transaction(async (db) => {
+    const row = await one('SELECT user_id FROM email_verifications WHERE token=?', [hash], db);
+    check(row, invalid);
+    const user = await one('SELECT id FROM users WHERE id=? AND is_active=1 AND email_verified_at IS NULL FOR UPDATE',
+      [row.user_id], db);
+    check(user, invalid);
+    const result = await query(
+      'UPDATE email_verifications SET verified_at=NOW() WHERE user_id=? AND token=? AND verified_at IS NULL AND expires_at>NOW()',
+      [user.id, hash], db,
+    );
+    check(result.affectedRows === 1, invalid);
+    await query('UPDATE users SET email_verified_at=NOW() WHERE id=?', [user.id], db);
+  });
+  ok(res);
+});
 routes.post('/auth/register', limit, async (req, res) => {
   const b = req.body;
   const address = email(b.email),
@@ -77,11 +123,21 @@ routes.post('/auth/register', limit, async (req, res) => {
   const data = await transaction(async (db) => {
     const result = await query(
       'INSERT INTO users(first_name,last_name,email,phone,password_hash) VALUES (?,?,?,?,?)',
-      [field(b.first_name), field(b.last_name), address, field(b.phone, 20, true), hash],
+      [field(b.first_name), field(b.last_name, 100, true) ?? '', address, field(b.phone, 20, true), hash],
       db,
     );
     return session(await publicUser(result.insertId, db), db);
   });
+  if (enabled) {
+    try {
+      await issueVerification(data.user);
+      data.verification_sent = true;
+    } catch (err) {
+      // Registration already committed. Keep the session usable for a resend.
+      console.warn('Verification delivery unavailable', err.code);
+      data.verification_sent = false;
+    }
+  }
   ok(res, data, 201);
 });
 routes.post(['/auth/login', '/admin/login'], limit, async (req, res) => {
@@ -119,13 +175,14 @@ routes.post(['/auth/logout', '/admin/logout'], auth, async (req, res) => {
   await query('DELETE FROM store_sessions WHERE id=?', [req.sid]);
   ok(res);
 });
-routes.get(['/auth/profile', '/auth/verify'], auth, (req, res) => ok(res, { user: req.user }));
+routes.get(['/auth/profile', '/auth/verify'], auth, (req, res) =>
+  ok(res, { user: req.user, verification_required: enabled, sms_provider: provider }));
 routes.get('/admin/profile', auth, admin, (req, res) => ok(res, { user: req.user }));
 routes.put('/auth/profile', auth, async (req, res) => {
   const b = req.body;
   await query('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?', [
     field(b.first_name),
-    field(b.last_name),
+    field(b.last_name, 100, true) ?? '',
     field(b.phone, 20, true),
     req.user.id,
   ]);

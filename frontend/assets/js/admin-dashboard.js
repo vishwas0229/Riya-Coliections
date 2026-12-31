@@ -40,6 +40,11 @@ class AdminDashboard {
     // Initialize components
     this.bindEvents();
     this.loadAdminProfile();
+    if (location.hash) this.switchSection(location.hash.slice(1));
+    document.getElementById('notificationBtn').onclick = () => {
+      management.lowStock();
+      this.switchSection('inventory');
+    };
     await this.loadDashboardData();
     this.startAutoRefresh();
   }
@@ -139,7 +144,7 @@ class AdminDashboard {
         const adminRoleEl = document.getElementById('adminRole');
         
         if (adminNameEl) {
-          adminNameEl.textContent = admin.name || 'Admin User';
+          adminNameEl.textContent = admin.name || [admin.first_name,admin.last_name].filter(Boolean).join(' ') || 'Admin User';
         }
         
         if (adminRoleEl) {
@@ -324,6 +329,9 @@ class AdminDashboard {
   updateSystemStatus() {
     const { products } = this.dashboardData;
     
+    const badge = document.getElementById('notificationBadge');
+    badge.hidden = !products.lowStock;
+    badge.textContent = products.lowStock;
     // Update low stock count
     const lowStockEl = document.getElementById('lowStockCount');
     if (lowStockEl && products) {
@@ -365,6 +373,8 @@ class AdminDashboard {
    * Switch between dashboard sections
    */
   switchSection(sectionName) {
+    if (!Array.from(document.querySelectorAll('.admin-nav-link')).some(el => el.dataset.section === sectionName)) return;
+    if (sectionName !== this.currentSection) management.open(sectionName);
     // Hide current section
     const currentSectionEl = document.getElementById(`${this.currentSection}Section`);
     if (currentSectionEl) {
@@ -422,10 +432,10 @@ class AdminDashboard {
         this.switchSection('orders');
         break;
       case 'view-customers':
-        NotificationManager.show('Customer management will be available in future updates', 'info');
+        this.switchSection('customers');
         break;
       case 'view-reports':
-        NotificationManager.show('Analytics and reports will be available in future updates', 'info');
+        this.switchSection('analytics');
         break;
     }
   }
@@ -437,6 +447,7 @@ class AdminDashboard {
     e.preventDefault();
     
     try {
+      await management.request('/logout', 'POST', {}).catch(() => {});
       // Clear local storage
       localStorage.removeItem('admin_auth_token');
       localStorage.removeItem('admin_refresh_token');
@@ -567,13 +578,13 @@ class AdminDashboard {
 
 // Initialize admin dashboard when DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
-  new AdminDashboard();
+  window.adminDashboard = new AdminDashboard();
 });
 
 // Handle browser back/forward navigation
 window.addEventListener('hashchange', () => {
   const hash = window.location.hash.substring(1);
-  if (hash && window.adminDashboard) {
+  if (hash && window.adminDashboard && hash !== window.adminDashboard.currentSection) {
     window.adminDashboard.switchSection(hash);
   }
 });

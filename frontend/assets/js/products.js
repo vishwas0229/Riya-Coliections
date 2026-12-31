@@ -1031,9 +1031,7 @@ class ProductsPage {
    * Open quick view modal
    */
   openQuickView(productId) {
-    // TODO: Implement quick view modal
-    console.log('Opening quick view for product:', productId);
-    this.showNotification('Quick view coming soon!', 'info');
+    productTools.preview(productId);
   }
 
   /**

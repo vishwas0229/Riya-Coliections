@@ -11,8 +11,10 @@ import { paths } from '../paths.js';
 import { one, query, transaction } from '../db.js';
 
 const routes = Router();
-const projection = `SELECT p.id,p.name,p.price,p.brand,p.sku,p.description,p.short_description,p.category_id,
+const projection = `SELECT p.id,p.name,p.price,p.brand,p.sku,p.description,p.short_description,p.ingredients,p.usage_instructions,p.category_id,
  p.is_active,p.is_featured,p.stock_quantity,p.created_at,p.updated_at,c.name category_name,
+ (SELECT COUNT(*) FROM product_reviews r WHERE r.product_id=p.id AND r.is_visible=1) review_count,
+ (SELECT AVG(r.rating) FROM product_reviews r WHERE r.product_id=p.id AND r.is_visible=1) rating,
  (SELECT image_url FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,sort_order,id LIMIT 1) photo
  FROM products p LEFT JOIN categories c ON c.id=p.category_id`;
 function productView({ photo, ...p }) {
@@ -72,7 +74,7 @@ function list(adminView = false) {
     const featured = req.path === '/products/featured';
     if (featured || (q.in_stock && !q.out_of_stock)) filters.push('p.stock_quantity>0');
     if (q.out_of_stock && !q.in_stock) filters.push('p.stock_quantity=0');
-    if (q.low_stock) filters.push('p.stock_quantity BETWEEN 1 AND 10');
+    if (q.low_stock) filters.push('p.stock_quantity <= (SELECT low_stock_limit FROM store_settings WHERE id=1)');
     const where = ' WHERE ' + filters.join(' AND ');
     const [column, direction] = String(q.sort || 'featured').split('_');
     let sort = 'p.is_featured DESC,p.created_at DESC';
@@ -134,7 +136,16 @@ async function detail(id, includeDraft = false) {
   );
   return { ...productView(row), images };
 }
-routes.get('/products/:id', async (req, res) => ok(res, await detail(req.params.id)));
+routes.get('/products/:id', async (req, res) => {
+  const product = await detail(req.params.id);
+  if (req.query.includeRelated === 'true' && product.category_id) {
+    const related = await query(projection +
+      ' WHERE p.is_active=1 AND p.id<>? AND p.category_id=? ORDER BY p.is_featured DESC,p.id DESC LIMIT 8',
+      [product.id, product.category_id]);
+    product.related_products = related.map(productView);
+  }
+  ok(res, product);
+});
 routes.get('/products/:id/images', async (req, res) =>
   ok(res, { images: (await detail(req.params.id)).images }),
 );
@@ -144,7 +155,8 @@ routes.get('/admin/products/:id/images', auth, admin, async (req, res) =>
 
 async function save(req, res) {
   const id = req.params.id && number(req.params.id);
-  const data = { ...(id ? await detail(id, true) : {}), ...req.body };
+  const previous = id ? await detail(id, true) : {};
+  const data = { ...previous, ...req.body };
   check(
     Number.isFinite(+data.price) && +data.price > 0 && +data.price < 1000000,
     'Invalid product price',
@@ -153,6 +165,8 @@ async function save(req, res) {
   const values = [
     field(data.name, 255),
     field(data.description, 16000, true),
+    field(data.ingredients, 8000, true),
+    field(data.usage_instructions, 8000, true),
     +data.price,
     number(data.stock_quantity ?? 0, 0),
     data.category_id ? number(data.category_id) : null,
@@ -162,10 +176,12 @@ async function save(req, res) {
     Number(Boolean(data.is_featured)),
   ];
   const set =
-    'name=?,description=?,price=?,stock_quantity=?,category_id=?,brand=?,sku=?,is_active=?,is_featured=?';
+    'name=?,description=?,ingredients=?,usage_instructions=?,price=?,stock_quantity=?,category_id=?,brand=?,sku=?,is_active=?,is_featured=?';
   const saved = id
-    ? await query('UPDATE products SET ' + set + ' WHERE id=?', [...values, id])
+    ? await query('UPDATE products SET ' + set + ' WHERE id=? AND stock_quantity=?',
+      [...values, id, number(data.previous_stock ?? previous.stock_quantity, 0)])
     : await query('INSERT INTO products SET ' + set, values);
+  check(saved.affectedRows, 'Stock changed. Reopen this product before saving.', 409);
   ok(res, await detail(id || saved.insertId, true), id ? 200 : 201);
 }
 routes.post('/admin/products', auth, admin, save);

@@ -7,6 +7,7 @@ import { ok } from './http.js';
 import accounts from './routes/auth.js';
 import products from './routes/catalog.js';
 import customer from './routes/customer.js';
+import management from './routes/management.js';
 import orders from './routes/orders.js';
 
 const port = Number(env.PORT || 8000);
@@ -36,10 +37,10 @@ app.use(
   },
 );
 app.get('/api/health', async (req, res) => {
-  await one('SELECT id FROM store_outbox LIMIT 1');
+  await one('SELECT id,channel FROM store_outbox LIMIT 1');
   ok(res, { status: 'healthy', database: 'connected', smtp: enabled ? 'configured' : 'disabled' });
 });
-app.use('/api', accounts, products, customer, orders);
+app.use('/api', accounts, products, customer, orders, management);
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Endpoint unavailable' }));
 app.get(['/orders', '/pages/orders.html'], (req, res) => res.redirect('/pages/profile.html#orders'));
 app.get('/admin', (req, res) => res.redirect('/pages/admin-login.html'));
@@ -95,7 +96,7 @@ app.use((err, req, res, next) => {
     });
 });
 
-await one('SELECT id FROM store_outbox LIMIT 1');
+await one('SELECT id,channel FROM store_outbox LIMIT 1');
 const timer = startMailer();
 const server = app.listen(port, env.HOST || '127.0.0.1', () =>
   console.log('Riya Collections listening on port', port),

@@ -172,3 +172,104 @@ body .admin-login-card { background:#fff; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration:0s !important; animation-delay:0s !important; animation-duration:.01ms !important; scroll-behavior:auto !important; }
 }
+
+.account-notice {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem;
+  background: var(--accent-color-light);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.account-notice [hidden], .account-notice[hidden] { display: none !important; }
+.account-notice summary { cursor: pointer; font-weight: 600; }
+.account-notice .btn { margin: .5rem .5rem .5rem 0; }
+.account-notice small { display: block; color: var(--text-color-light); }
+.account-notice input[type=checkbox] { accent-color: var(--primary-color); width: auto; }
+#order-updates div button {
+  display: block;
+  padding: .85rem 0;
+  border-bottom: 1px solid var(--border-color);
+  width: 100%;
+  background: transparent;
+  color: var(--primary-color-dark);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.verify-card { max-width: 32rem; margin: 12vh auto; padding: 2rem; text-align: center; }
+.verify-card img { width: 8rem; margin: 0 auto 1rem; }
+.verify-card p { margin: 1rem 0; }
+.verify-card a { display: block; color: var(--primary-color-dark); }
+
+#notificationBadge[hidden] { display: none; }
+.management {
+  min-width: 0;
+  padding: clamp(.75rem, 2vw, 1.5rem);
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--border-color);
+  background: white;
+  box-shadow: var(--shadow);
+}
+.tools-profile { margin-block: 1rem; }
+.tools-profile summary { cursor: pointer; font-weight: 600; }
+.tools-profile input { display: block; margin-top: .35rem; width: 100%; }
+.tools-profile form { margin-top: 1rem; align-items: flex-end; }
+.management h3 { margin-block: 1.5rem .65rem; }
+.management p { margin-bottom: .75rem; overflow-wrap: anywhere; }
+.management form, .tools-pages {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+.tools-pages { margin-top: 1rem; justify-content: center; }
+.tools-pages button, .management input, .management select {
+  font: inherit;
+  font-size: .9rem;
+  max-width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: .6rem;
+  background: white;
+  color: var(--text-color);
+  padding: .65rem;
+}
+.tools-pages button:disabled { opacity: .4; cursor: default; }
+.management input[type=number] { width: 7rem; }
+.tools-results { margin-top: 1rem; }
+.tools-scroll { overflow-x: auto; }
+.tools-scroll table { width: 100%; min-width: 32rem; text-align: left; border-collapse: collapse; }
+.tools-scroll th { background: var(--accent-color-light); color: var(--primary-color-dark); }
+.tools-scroll th, .tools-scroll td {
+  font-size: .9rem;
+  padding: .9rem .75rem;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border-color);
+}
+.tools-scroll td { max-width: 24rem; }
+.tools-empty { text-align: center; padding: 1.5rem; }
+
+.product-dialog {
+  width: fit-content;
+  max-width: min(94vw, 60rem);
+  max-height: 90dvh;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow);
+}
+.product-dialog::backdrop { background: #27192290; }
+.product-dialog > button { float: right; margin-left: .75rem; }
+.product-options { display: flex; gap: 1rem; margin-top: 1rem; overflow-x: auto; clear: both; }
+.product-options article { flex: 1 0 13rem; max-width: 25rem; overflow-wrap: anywhere; }
+.product-options img { width: 100%; height: 10rem; object-fit: contain; margin-bottom: .75rem; }
+.product-options p, #review-form, #reviews-list article { margin-block: .75rem; }
+.product-options .btn { margin: .35rem .35rem 0 0; }
+#reviews-list article { border-bottom: 1px solid var(--border-color); padding: .8rem 0; overflow-wrap: anywhere; }
+#review-form label { display: block; margin-block: .7rem; }
+#review-form select { padding: .5rem; border-radius: .5rem; border: 1px solid var(--border-color); }
+#review-form textarea { display: block; min-height: 6rem; margin-top: .5rem; }
+#reviews-content [hidden] { display: none !important; }
+#ingredients-content, #usage-content { white-space: pre-line; overflow-wrap: anywhere; }

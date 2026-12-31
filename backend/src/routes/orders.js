@@ -3,15 +3,21 @@ import { randomUUID } from 'node:crypto';
 import { auth, admin } from './auth.js';
 import { page, ok, check, number, field } from '../http.js';
 import { query, one, transaction } from '../db.js';
-import { notify } from '../services/mail.js';
+import { smsEnabled, mobile, provider } from '../services/sms.js';
+import { enabled, notify } from '../services/mail.js';
 import { cartLines, totals } from '../services/totals.js';
 
 const routes = Router();
 routes.get('/payments/methods', (req, res) => ok(res, { cod: { name: 'Cash on Delivery', enabled: true } }));
 routes.use(['/orders', '/admin/orders', '/payments'], auth);
+function nextStatuses(row) {
+  if (row.payment_method !== 'cod' || row.payment_status !== 'pending') return [];
+  return (transitions[row.status] || []).filter((status) => status !== 'cancelled' || !row.shipped_at);
+}
 function visible(row) {
   const { checkout_key, ...order } = row;
-  return order;
+  const next_statuses = nextStatuses(row);
+  return { ...order, next_statuses, can_cancel: next_statuses.includes('cancelled') };
 }
 async function detail(id, user, db) {
   const row = await one('SELECT * FROM orders WHERE id=?', [id], db);
@@ -58,7 +64,8 @@ routes.post('/orders', async (req, res) => {
 
   const result = await transaction(async (db) => {
     // Serialize attempts by account before checking the unique checkout reference.
-    await one('SELECT id FROM users WHERE id=? FOR UPDATE', [uid], db);
+    const buyer = await one('SELECT email_verified_at FROM users WHERE id=? AND is_active=1 FOR UPDATE', [uid], db);
+    check(buyer, 'Session expired', 401);
     const prior = await one('SELECT * FROM orders WHERE user_id=? AND checkout_key=?', [uid, key], db);
     if (prior) {
       const existing = await detail(prior.id, req.user, db);
@@ -72,11 +79,17 @@ routes.post('/orders', async (req, res) => {
       );
       return { order: existing, status: 200 };
     }
-    check(
-      await one('SELECT id FROM addresses WHERE id=? AND user_id=? FOR UPDATE', [address, uid], db),
-      'Address not found',
-      404,
+    check(!enabled || buyer.email_verified_at, 'Verify your email in My Profile before checkout.', 403);
+    const shippingAddress = await one(
+      'SELECT phone FROM addresses WHERE id=? AND user_id=? FOR UPDATE', [address, uid], db,
     );
+    check(shippingAddress, 'Address not found', 404);
+    const alerts = b.sms_updates === true;
+    if (alerts) {
+      check(smsEnabled, 'SMS unavailable. Refresh checkout.', 409);
+      check(provider !== 'twilio' || buyer.email_verified_at, 'Verify your email before enabling SMS.', 403);
+      check(mobile(shippingAddress.phone), 'Use a valid Indian shipping mobile number for SMS.', 422);
+    }
     const items = [];
     for (const [id, quantity] of lines) {
       const p = await one('SELECT * FROM products WHERE id=? AND is_active=1 FOR UPDATE', [id], db);
@@ -99,6 +112,14 @@ routes.post('/orders', async (req, res) => {
       [orderNo, uid, key, subtotal, tax, shipping, total, address, field(b.notes, 500, true)],
       db,
     );
+    if (alerts) {
+      const phone = mobile(shippingAddress.phone);
+      const recent = await one(
+        'SELECT COUNT(*) n FROM order_sms WHERE phone=? AND opted_in_at>NOW()-INTERVAL 1 DAY', [phone], db,
+      );
+      check(recent.n < 5, 'Daily SMS limit reached. Uncheck SMS to place this order.', 429);
+      await query('INSERT INTO order_sms(order_id,phone,provider) VALUES (?,?,?)', [id,phone,provider], db);
+    }
     for (const i of items) {
       await query(
         `INSERT INTO order_items(order_id,product_id,product_name,product_sku,quantity,unit_price,total_price)
@@ -149,15 +170,16 @@ async function transition(req, res) {
       409,
     );
     check(
-      transitions[order.status]?.includes(status) &&
-        (!cancel || ['confirmed', 'pending'].includes(order.status)),
+      nextStatuses(order).includes(status),
       'Invalid order transition',
       409,
     );
+    const tracking = status === 'shipped' ? field(req.body.tracking_number, 80, true) : null;
+    check(!tracking || /^[A-Za-z0-9._ -]+$/.test(tracking), 'Invalid tracking number', 422);
     await query(
-      `UPDATE orders SET status=?,shipped_at=IF(?='shipped',NOW(),shipped_at),
+      `UPDATE orders SET tracking_number=COALESCE(?,tracking_number),status=?,shipped_at=IF(?='shipped',NOW(),shipped_at),
       delivered_at=IF(?='delivered',NOW(),delivered_at) WHERE id=?`,
-      [status, status, status, id],
+      [tracking, status, status, status, id],
       db,
     );
     await query(
@@ -179,7 +201,7 @@ async function transition(req, res) {
         );
       await query("UPDATE payments SET status='cancelled',cancelled_at=NOW() WHERE order_id=?", [id], db);
     }
-    await notify(db, { ...order, status }, status);
+    await notify(db, { ...order, status, tracking_number: tracking || order.tracking_number }, status);
   });
   ok(res);
 }
@@ -235,12 +257,18 @@ async function listOrders(q, uid) {
     ' FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN addresses a ON a.id=o.shipping_address_id WHERE ' +
     conditions.join(' AND ');
   const { total } = await one('SELECT COUNT(*) total' + from, args);
+  const columns = new Map([
+    ['created_at', 'o.created_at'], ['order_number', 'o.order_number'], ['status', 'o.status'],
+    ['total_amount', 'o.total_amount'], ['customer_name', 'u.first_name'],
+  ]);
+  const sort = columns.get(q.sort_by) || 'o.created_at';
+  const direction = q.sort_order === 'asc' ? 'ASC' : 'DESC';
   const rows = await query(
     `SELECT o.*,u.first_name,u.last_name,u.email,a.city shipping_location,
     (SELECT COUNT(*) FROM order_items WHERE order_id=o.id) items_count,
     (SELECT SUM(quantity) FROM order_items WHERE order_id=o.id) total_items` +
       from +
-      ' ORDER BY o.id DESC' +
+      ` ORDER BY ${sort} ${direction},o.id ${direction}` +
       pager.limit,
     args,
   );
@@ -268,7 +296,7 @@ routes.get('/admin/orders', admin, async (req, res) => {
 });
 routes.get('/admin/dashboard', auth, admin, async (req, res) => {
   const { by_status: s, total_orders, revenue } = await stats();
-  const overview = await one(`SELECT COUNT(*) total_products,COALESCE(SUM(stock_quantity<5),0) low_stock,
+  const overview = await one(`SELECT COUNT(*) total_products,COALESCE(SUM(stock_quantity<=(SELECT low_stock_limit FROM store_settings WHERE id=1)),0) low_stock,
     (SELECT COUNT(*) FROM users WHERE role='customer') total_customers FROM products WHERE is_active=1`);
   const top_products =
     await query(`SELECT i.product_id id,i.product_name name,SUM(i.quantity) total_sold,SUM(i.total_price) total_revenue

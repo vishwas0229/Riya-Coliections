@@ -35,10 +35,10 @@
             <!-- Header Actions -->
             <div class="admin-header-actions">
                 <!-- Notifications -->
-                <div class="admin-notification-btn" id="notificationBtn">
+                <button type="button" class="admin-notification-btn" id="notificationBtn" title="Low stock alerts" aria-label="View low stock alerts">
                     <i class="ri-notification-line"></i>
-                    <span class="notification-badge" id="notificationBadge">3</span>
-                </div>
+                    <span class="notification-badge" id="notificationBadge" hidden>0</span>
+                </button>
 
                 <!-- Admin Profile -->
                 <div class="admin-profile-dropdown" id="adminProfileDropdown">
@@ -54,11 +54,11 @@
                     </div>
                     
                     <div class="admin-profile-menu" id="adminProfileMenu">
-                        <a href="#" class="admin-profile-link">
+                        <a href="#settings" class="admin-profile-link">
                             <i class="ri-user-settings-line"></i>
-                            Profile Settings
+                            My account
                         </a>
-                        <a href="#" class="admin-profile-link">
+                        <a href="#settings" class="admin-profile-link">
                             <i class="ri-settings-line"></i>
                             System Settings
                         </a>
@@ -114,6 +114,12 @@
                         <a href="#inventory" class="admin-nav-link" data-section="inventory">
                             <i class="ri-archive-line"></i>
                             <span>Inventory</span>
+                        </a>
+                    </li>
+                    <li class="admin-nav-item">
+                        <a href="#reviews" class="admin-nav-link" data-section="reviews">
+                            <i class="ri-star-line"></i>
+                            <span>Reviews</span>
                         </a>
                     </li>
                     <li class="admin-nav-item">
@@ -314,8 +320,8 @@
                                 <div class="system-status-item">
                                     <div class="status-indicator status-indicator--success"></div>
                                     <div class="status-content">
-                                        <span class="status-label">Payment Gateway</span>
-                                        <span class="status-value">Active</span>
+                                        <span class="status-label">Payment method</span>
+                                        <span class="status-value">Cash on delivery</span>
                                     </div>
                                 </div>
                             </div>
@@ -725,11 +731,7 @@
                     <h2>Customers Management</h2>
                     <p>View and manage customer accounts</p>
                 </div>
-                <div class="admin-placeholder">
-                    <i class="ri-user-line"></i>
-                    <h3>Customers Management</h3>
-                    <p>This section will be implemented in future updates.</p>
-                </div>
+                <div class="management" id="customersTools"></div>
             </section>
 
             <section class="admin-section" id="analyticsSection">
@@ -737,11 +739,7 @@
                     <h2>Analytics & Reports</h2>
                     <p>View detailed analytics and generate reports</p>
                 </div>
-                <div class="admin-placeholder">
-                    <i class="ri-bar-chart-line"></i>
-                    <h3>Analytics & Reports</h3>
-                    <p>This section will be implemented in future updates.</p>
-                </div>
+                <div class="management" id="analyticsTools"></div>
             </section>
 
             <section class="admin-section" id="inventorySection">
@@ -749,23 +747,19 @@
                     <h2>Inventory Management</h2>
                     <p>Track and manage product inventory</p>
                 </div>
-                <div class="admin-placeholder">
-                    <i class="ri-archive-line"></i>
-                    <h3>Inventory Management</h3>
-                    <p>This section will be implemented in future updates.</p>
-                </div>
+                <div class="management" id="inventoryTools"></div>
             </section>
 
+            <section class="admin-section" id="reviewsSection">
+                <div class="admin-section-header"><h2>Product reviews</h2></div>
+                <div class="management" id="reviewsTools"></div>
+            </section>
             <section class="admin-section" id="settingsSection">
                 <div class="admin-section-header">
                     <h2>System Settings</h2>
                     <p>Configure system settings and preferences</p>
                 </div>
-                <div class="admin-placeholder">
-                    <i class="ri-settings-line"></i>
-                    <h3>System Settings</h3>
-                    <p>This section will be implemented in future updates.</p>
-                </div>
+                <div class="management" id="settingsTools"></div>
             </section>
         </main>
     </div>
@@ -812,6 +806,14 @@
                             <label for="productDescription" class="form-label">Description</label>
                             <textarea id="productDescription" name="description" class="form-textarea" rows="4"></textarea>
                             <div class="form-error" id="productDescriptionError"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="productIngredients" class="form-label">Ingredients</label>
+                            <textarea id="productIngredients" name="ingredients" class="form-textarea" maxlength="8000" rows="3"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="productUsage" class="form-label">How to use</label>
+                            <textarea id="productUsage" name="usage_instructions" class="form-textarea" maxlength="8000" rows="3"></textarea>
                         </div>
                         
                         <div class="form-row">
@@ -1033,6 +1035,7 @@
     <script src="../assets/js/api.js"></script>
     <script src="../assets/js/components/notifications.js"></script>
     <script src="../assets/js/admin-dashboard.js"></script>
+    <script src="../assets/js/management.js"></script>
     <script src="../assets/js/admin-products.js"></script>
     <script src="../assets/js/admin-orders.js"></script>
 </body>

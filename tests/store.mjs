@@ -64,9 +64,21 @@ assert.equal((await api('GET', '/products')).length, 2);
 await api('GET', '/products/featured');
 await api('GET', '/products/search?q=Serum');
 await api('GET', '/categories');
+const readMail = () =>
+  readFileSync(process.env.MAIL_CAPTURE, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+async function waitUntil(fn) {
+  for (let i = 0; i < 100; i++) {
+    if (fn()) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  throw new Error('Expected local SMTP delivery did not arrive');
+}
 const account = {
   first_name: 'Demo',
-  last_name: 'Buyer',
   email: 'buyer@example.com',
   password: process.env.STORE_TEST_PASSWORD,
 };
@@ -74,6 +86,9 @@ const user = await api('POST', '/auth/register', account, 201);
 token = (await api('POST', '/auth/login', account)).tokens.access_token;
 await api('GET', '/auth/profile');
 await api('GET', '/admin/orders', undefined, 403);
+await api('GET','/admin/customers', undefined,403);
+await api('PUT','/admin/inventory/1',{stock:1,previous:5},403);
+await api('POST','/products/1/reviews',{rating:5,comment:'Too early'},403);
 await api('GET', '/admin/products', undefined, 403);
 await api('POST', '/cart/add', { productId: 2, quantity: 1 });
 await api('DELETE', '/cart/remove/2');
@@ -86,7 +101,6 @@ await api('PUT', '/cart/update', { productId: 1, quantity: 2 });
 assert.equal((await api('GET', '/cart')).items[0].quantity, 2);
 const address = {
   firstName: 'Demo',
-  lastName: 'Buyer',
   phone: '9876543210',
   addressLine1: 'Test Road',
   city: 'Delhi',
@@ -108,6 +122,7 @@ await api('POST', '/addresses', { ...address, isDefault: false, isSaved: false }
 assert.equal((await api('GET', '/addresses')).addresses.length, 1);
 const orderInput = {
   payment_method: 'cod',
+  sms_updates: true,
   shipping_address_id: saved.id,
   items: [{ product_id: 1, quantity: 2 }],
   checkout_key: randomUUID(),
@@ -115,6 +130,22 @@ const orderInput = {
 await api('POST', '/orders', { ...orderInput, payment_method: 'razorpay' }, 422);
 await api('POST', '/payments/razorpay/create', {}, 404);
 assert.equal(sql('SELECT COUNT(*) FROM orders'), '0');
+assert.equal(user.user.last_name, '');
+assert.equal(saved.last_name, '');
+await api('POST', '/orders', orderInput, 403);
+await api('POST', '/auth/resend-verification', {}, 429);
+function verification() {
+  return readMail().filter(m => m.to === account.email && m.body.includes('#verify='))
+    .map(m => ({token: m.body.match(/#verify=([a-f0-9]{64})/)[1]}));
+}
+assert.equal(verification().length, 1);
+sql('UPDATE email_verifications SET created_at=NOW()-INTERVAL 1 HOUR,expires_at=NOW()-INTERVAL 1 MINUTE');
+await api('POST', '/auth/verify-email', verification()[0], 400);
+await api('POST', '/auth/resend-verification', {}, 202);
+await api('POST', '/auth/verify-email', verification()[0], 400);
+await api('POST', '/auth/verify-email', verification()[1]);
+await api('POST', '/auth/verify-email', verification()[1], 400);
+assert.ok((await api('GET', '/auth/profile')).user.email_verified_at);
 const order = await api('POST', '/orders', orderInput, 201);
 assert.equal(order.total_amount, 590);
 await api('POST', '/orders', { ...orderInput, items: [{ product_id: 1, quantity: 1 }] }, 409);
@@ -129,6 +160,10 @@ await api('GET', '/orders');
 await api('GET', '/orders/' + order.id);
 const second = await api('POST', '/orders', { ...orderInput, checkout_key: randomUUID() }, 201);
 assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '1');
+sql("UPDATE users SET role='admin' WHERE id=1");
+await api('PUT', '/orders/2/status', {status:'processing'});
+sql("UPDATE users SET role='customer' WHERE id=1");
+assert.equal((await api('GET','/orders/2')).can_cancel, true);
 await api('PUT', '/orders/' + second.id + '/cancel', {});
 await api('PUT', '/orders/' + second.id + '/cancel', {}, 409);
 assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'), '3');
@@ -141,8 +176,28 @@ token = (await api('POST', '/admin/login', account)).tokens.access_token;
 await api('GET', '/admin/orders');
 await api('GET', '/admin/users');
 await api('GET', '/admin/dashboard');
+await api('PUT','/admin/customers/1',{active:false},404);
+await api('GET','/admin/analytics?days=7');
+await api('PUT','/admin/inventory/1',{stock:5,previous:2},409);
+await api('PUT','/admin/inventory/1',{stock:4,previous:3});
+await api('PUT','/admin/inventory/1',{stock:3,previous:4});
+await api('PUT','/admin/settings',{limit:2});
+assert.equal((await api('GET','/admin/settings')).low_stock_limit,2);
 await api('PUT', '/payments/cod/confirm/1', {}, 400);
-for (const status of ['processing', 'shipped', 'delivered']) await api('PUT', '/orders/1/status', { status });
+await api('PUT', '/orders/1/status', {status:'processing'});
+await api('PUT', '/orders/1/status', {status:'shipped', tracking_number:'TEST-123'});
+const shipped = await api('GET', '/orders/1');
+assert.equal(shipped.tracking_number, 'TEST-123');
+assert.equal(shipped.can_cancel, false);
+await api('PUT', '/orders/1/cancel', {}, 409);
+await api('PUT', '/orders/1/status', {status:'cancelled'}, 409);
+await api('PUT', '/orders/1/status', {status:'delivered'});
+await api('POST','/products/1/reviews',{rating:5,comment:'Excellent'},201);
+await api('POST','/products/1/reviews',{rating:5,comment:'Again'},409);
+assert.equal((await api('GET','/products/1/reviews')).length,1);
+await api('PUT','/admin/reviews/1',{visible:false});
+assert.equal((await api('GET','/products/1/reviews')).length,0);
+await api('PUT','/admin/reviews/1',{visible:true});
 await api('PUT', '/payments/cod/confirm/1', {});
 assert.equal((await api('GET', '/orders/1')).payment_status, 'paid');
 const draft = await api(
@@ -172,28 +227,29 @@ assert.ok(readFileSync('resources' + image.image_url).length > 0);
 assert.equal((await fetch(origin + image.image_url)).headers.get('content-type'), 'image/jpeg');
 await api('GET', '/products/' + draft.id + '/images', undefined, 404);
 assert.equal((await api('GET', '/products?sort=price_desc&category_id=1'))[0].name, 'Face wash');
-await api('PUT', '/admin/products/1', { price: 290 });
+await api('PUT','/admin/products/1',{previous_stock:99,stock_quantity:9},409);
+await api('PUT', '/admin/products/1', { price: 290, ingredients:'Test ingredients', usage_instructions:'Test usage' });
+assert.equal((await api('GET','/products/1')).usage_instructions,'Test usage');
 assert.equal((await api('GET', '/products/1')).price, 290);
 
-const readMail = () =>
-  readFileSync(process.env.MAIL_CAPTURE, 'utf8')
-    .trim()
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-async function waitUntil(fn) {
-  for (let i = 0; i < 100; i++) {
-    if (fn()) return;
-    await new Promise((r) => setTimeout(r, 150));
-  }
-  throw new Error('Expected local SMTP delivery did not arrive');
-}
 await waitUntil(
   () => sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=1 AND last_error IS NOT NULL') === '1',
 );
 // Fast-forward the failed job in the disposable database.
 sql('UPDATE store_outbox SET available_at=NOW() WHERE last_error IS NOT NULL');
-await waitUntil(() => sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL') === '14');
+await waitUntil(() => sql('SELECT COUNT(*) FROM store_outbox WHERE sent_at IS NOT NULL') === '23');
+const messages = readFileSync(process.env.SMS_CAPTURE,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+assert.equal(messages.length, 7);
+assert.ok(messages.every(m=>m.to==='+919876543210'));
+const updates = (id) => messages.filter(m=>m.body.includes(id)).map(m=>m.body.match(/is (\w+)/)[1]);
+assert.deepEqual(updates(order.order_number), ['confirmed','processing','shipped','delivered']);
+assert.deepEqual(updates(second.order_number), ['confirmed','processing','cancelled']);
+const inbox = await api('GET', '/notifications');
+assert.equal(inbox.length, 8);
+assert.ok(inbox.every(n=>!n.is_read));
+await api('PUT', '/notifications/read', {through:inbox[0].id});
+assert.ok((await api('GET', '/notifications')).every(n=>n.is_read===1));
+console.log('Verified email, optional surname, pre-shipment cancellation, stock, inbox and SMS passed');
 assert.equal(sql('SELECT COUNT(*) FROM store_outbox WHERE attempts=2 AND last_error IS NULL'), '1');
 assert.equal(sql('SELECT COUNT(*) FROM orders'), '2');
 for (const to of [account.email, 'orders@example.test']) {
@@ -205,6 +261,25 @@ for (const to of [account.email, 'orders@example.test']) {
 console.log(
   'Temporary SMTP failure, retry, confirmation, owner copies, status changes and COD receipt passed',
 );
+const adminToken = token;
+const other = await api('POST','/auth/register',{...account,email:'second@example.test'},201);
+const third = await api('POST','/orders',{...orderInput,checkout_key:randomUUID(),sms_updates:false},201);
+token = other.tokens.access_token;
+await api('PUT','/orders/'+third.id+'/cancel',{},404);
+assert.deepEqual(await api('GET','/notifications'),[]);
+token = adminToken;
+await api('PUT','/orders/'+third.id+'/status',{status:'cancelled'});
+assert.equal(sql(`SELECT COUNT(*) FROM store_outbox WHERE channel='sms' AND order_id=${third.id}`),'0');
+assert.equal(sql('SELECT stock_quantity FROM products WHERE id=1'),'3');
+await api('PUT','/admin/customers/'+other.user.id,{active:false});
+token = other.tokens.access_token;
+await api('GET','/auth/profile',undefined,401);
+token = adminToken;
+await api('PUT','/admin/customers/'+other.user.id,{active:true});
+token = other.tokens.access_token;
+await api('GET','/auth/profile',undefined,401);
+token = adminToken;
+console.log('Order privacy, administrator cancellation, SMS opt-out and session revocation passed');
 await api('POST', '/auth/forgot-password', { email: account.email }, 202);
 const reset = () => readMail().find((m) => m.to === account.email && m.body.includes('#reset='));
 await waitUntil(reset);

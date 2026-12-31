@@ -193,6 +193,7 @@ class AdminOrdersManager {
       
       if (data.orders) {
         this.orders = data.orders.map(adminOrder);
+        this.selectedOrders.clear();
         data.pagination.total_orders = data.pagination.total;
         this.totalOrders = data.pagination?.total_orders || 0;
         this.orderStats = {...data.statistics, ...data.statistics.revenue};
@@ -278,9 +279,10 @@ class AdminOrdersManager {
             ${order.payment_method === 'cod' && order.status === 'delivered' && order.payment_status === 'pending' ? `
               <button class="action-btn" data-action="collect" data-order-id="${order.id}">Record cash</button>
             ` : ''}
-            <button class="action-btn action-btn--status" title="Update Status" data-action="status" data-order-id="${order.id}">
+            ${order.can_cancel ? `<button type="button" class="action-btn" title="Cancel order" aria-label="Cancel order" data-action="cancel" data-order-id="${order.id}"><i class="ri-close-circle-line"></i></button>` : ''}
+            ${order.next_statuses.length ? `<button class="action-btn action-btn--status" title="Update Status" data-action="status" data-order-id="${order.id}">
               <i class="ri-edit-line"></i>
-            </button>
+            </button>` : ''}
           </div>
         </td>
       `;
@@ -330,6 +332,9 @@ class AdminOrdersManager {
             break;
           case 'collect':
             this.recordCash(orderId);
+            break;
+          case 'cancel':
+            this.showOrderStatusModal(orderId, 'cancelled');
             break;
           case 'status':
             this.showOrderStatusModal(orderId);
@@ -636,10 +641,11 @@ class AdminOrdersManager {
         </div>
         <div class="order-detail-status">
           <span class="order-status order-status--${order.status}">${this.formatStatus(order.status)}</span>
-          <button class="btn btn--primary btn--small" onclick="adminOrdersManager.showOrderStatusModal(${order.id})">
+          ${order.tracking_number ? `<p>Tracking · ${adminText(order.tracking_number)}</p>` : ''}
+          ${order.next_statuses.length ? `<button class="btn btn--primary btn--small" onclick="adminOrdersManager.showOrderStatusModal(${order.id})">
             <i class="ri-edit-line"></i>
             Update Status
-          </button>
+          </button>` : ''}
         </div>
       </div>
 
@@ -810,7 +816,7 @@ class AdminOrdersManager {
   /**
    * Show order status update modal
    */
-  showOrderStatusModal(orderId) {
+  showOrderStatusModal(orderId, preset = '') {
     const modal = document.getElementById('orderStatusModal');
     const form = document.getElementById('orderStatusForm');
     const title = document.getElementById('orderStatusTitle');
@@ -835,10 +841,19 @@ class AdminOrdersManager {
     form.reset();
     this.clearFormErrors(form);
 
-    // Set current status as selected (but allow changing)
+    // Only offer transitions allowed by the server.
     const statusSelect = document.getElementById('orderStatusSelect');
     if (statusSelect) {
-      statusSelect.value = order.status;
+      if (!order.next_statuses.length) return;
+      statusSelect.replaceChildren(new Option('Choose next status', ''),
+        ...order.next_statuses.map(s => new Option(this.formatStatus(s), s)));
+      statusSelect.value = preset;
+      const tracking = document.getElementById('trackingNumber');
+      statusSelect.onchange = () => {
+        tracking.disabled = statusSelect.value !== 'shipped';
+        tracking.closest('.form-group').hidden = tracking.disabled;
+      };
+      statusSelect.onchange();
     }
 
     this.showModal(modal);
@@ -879,18 +894,23 @@ class AdminOrdersManager {
         if (data.details) {
           this.showFormErrors(form, data.details);
         } else {
-          throw new Error(data.error || 'Failed to update order status');
+          throw new Error(data.message || 'Failed to update order status');
         }
         return;
       }
 
       NotificationManager.show('Order status updated successfully', 'success');
       this.hideOrderStatusModal();
-      
+      this.hideOrderDetailModal();
+      window.adminDashboard?.loadDashboardData();
+
       // Reload orders to reflect changes
       await this.loadOrders();
 
     } catch (error) {
+      this.hideOrderStatusModal();
+      this.hideOrderDetailModal();
+      await this.loadOrders();
       console.error('Order status update error:', error);
       NotificationManager.show(error.message || 'Failed to update order status', 'error');
     } finally {
@@ -914,7 +934,14 @@ class AdminOrdersManager {
 
     if (!modal || !form) return;
 
-    // Update count
+    const selected = this.orders.filter(row => this.selectedOrders.has(row.id));
+    const statuses = selected[0]?.next_statuses.filter(s => selected.every(row => row.next_statuses.includes(s)));
+    if (!statuses?.length || selected.length !== this.selectedOrders.size) {
+      NotificationManager.show('Select orders on one page with a common next status.', 'warning');
+      return;
+    }
+    document.getElementById('bulkStatusSelect').replaceChildren(new Option('Choose next status', ''),
+      ...statuses.map(s => new Option(this.formatStatus(s), s)));
     if (countEl) {
       countEl.textContent = this.selectedOrders.size;
     }

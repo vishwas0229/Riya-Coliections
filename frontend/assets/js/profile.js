@@ -38,7 +38,7 @@ class ProfileManager {
       
       // Load initial data
       await this.loadDashboardData();
-      
+      this.loadUpdates();
       this.isInitialized = true;
 
       if (window.IS_DEVELOPMENT) {
@@ -77,6 +77,7 @@ class ProfileManager {
       
       if (response.success) {
         this.currentUser = response.data.user;
+        this.showVerification(response.data);
         CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA, this.currentUser);
       }
     } catch (error) {
@@ -115,7 +116,7 @@ class ProfileManager {
     // Update avatar
     const userAvatar = DOMUtils.getId('user-avatar');
     if (userAvatar) {
-      const initials = `${this.currentUser.firstName.charAt(0)}${this.currentUser.lastName.charAt(0)}`;
+      const initials = `${this.currentUser.firstName.charAt(0)}${(this.currentUser.lastName || '').charAt(0)}`;
       userAvatar.innerHTML = `<span>${initials}</span>`;
     }
   }
@@ -305,7 +306,7 @@ class ProfileManager {
    */
   updateDashboardStats() {
     const totalOrders = this.orders.length;
-    const totalSpent = this.orders.reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
+    const totalSpent = this.orders.filter(o => o.payment_status === 'paid').reduce((sum, order) => sum + parseFloat(order.total_amount || 0), 0);
     const pendingOrders = this.orders.filter(order => 
       ['pending', 'confirmed', 'placed', 'processing', 'shipped', 'out_for_delivery'].includes(order.status)
     ).length;
@@ -509,7 +510,7 @@ class ProfileManager {
           <button class="btn btn--outline btn--small" onclick="profileManager.viewOrderDetails('${order.id}')">
             View Details
           </button>
-          ${['pending','confirmed'].includes(order.status) && order.payment_status === 'pending' ? `
+          ${order.can_cancel ? `
           <button class="btn btn--outline btn--small" onclick="profileManager.cancelOrder(${order.id})">
             Cancel order
           </button>` : ''}
@@ -528,12 +529,69 @@ class ProfileManager {
    * @param {string} status - Order status
    * @returns {boolean} Can track
    */
+  showVerification({user, verification_required}) {
+    if (verification_required === undefined) return;
+    const panel = document.getElementById('email-status');
+    const label = panel.querySelector('span');
+    const button = panel.querySelector('button');
+    panel.hidden = !verification_required && !user.emailVerifiedAt;
+    button.hidden = !!user.emailVerifiedAt || !verification_required;
+    label.textContent = (user.emailVerifiedAt ? 'Verified email · ' : 'Verify before checkout · ') + user.email;
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        await api.post('/auth/resend-verification', {});
+        label.textContent = 'Check ' + user.email + ' for a new link. It expires in 30 minutes.';
+      } catch (err) {
+        label.textContent = err.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+
+  async loadUpdates() {
+    const panel = document.getElementById('order-updates');
+    const list = panel.querySelector('div');
+    const mark = panel.querySelector('button');
+    try {
+      const {data} = await api.get('/notifications');
+      const count = data.filter(row => !row.is_read).length;
+      panel.querySelector('summary').textContent = 'Recent order updates' + (count ? ` (${count} unread)` : '');
+      list.textContent = data.length ? '' : 'Updates will appear here after your first order.';
+      for (const row of data) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.textContent = (row.is_read ? '' : '● ') + row.title + ' · ' + row.created_at;
+        item.onclick = () => this.viewOrderDetails(row.data.order_id);
+        list.append(item);
+      }
+      mark.hidden = !count;
+      mark.onclick = async () => {
+        try {
+          await api.put('/notifications/read', {through: data[0].id});
+          await this.loadUpdates();
+        } catch (err) { this.showError(err.message); }
+      };
+    } catch {
+      list.textContent = 'Could not load order updates.';
+    }
+  }
+
   async cancelOrder(id) {
     if (!confirm('Cancel this order and release its items?')) return;
     try {
       await api.put('/orders/' + id + '/cancel', {});
+      document.getElementById('order-detail-modal').classList.remove('active');
+      this.loadUpdates();
+      await this.loadOverviewData();
       await this.loadOrders();
     } catch (error) {
+      if (error.status === 409) {
+        document.getElementById('order-detail-modal').classList.remove('active');
+        await this.loadOverviewData();
+        await this.loadOrders();
+      }
       this.showError(error.message || 'Could not cancel this order');
     }
   }
@@ -638,6 +696,12 @@ class ProfileManager {
 
         <div class="order-sections">
           <div class="order-section">
+            <h5>Order timeline</h5>
+            ${(order.status_history || []).map(entry => `<p>${entry.status} · ${entry.created_at}</p>`).join('')}
+            ${order.tracking_number ? `<p>Tracking number · ${order.tracking_number}</p>` : ''}
+            ${order.can_cancel ? `<button type="button" class="btn btn--outline" onclick="profileManager.cancelOrder(${order.id})">Cancel order</button>` : ''}
+          </div>
+          <div class="order-section">
             <h5>Items Ordered</h5>
             <div class="order-items-list">
               ${items.map(item => `
@@ -720,8 +784,6 @@ class ProfileManager {
    * @param {string} orderId - Order ID
    */
   trackOrder(orderId) {
-    // For now, just show order details
-    // In a real implementation, this would show tracking information
     this.viewOrderDetails(orderId);
   }
 
@@ -931,10 +993,10 @@ class ProfileManager {
         </div>
         <div class="form-group">
           <label for="address-last-name" class="form-label">
-            Last Name <span class="required">*</span>
+            Last Name (optional)
           </label>
           <input type="text" id="address-last-name" name="lastName" 
-                 class="form-input" value="${address?.lastName || ''}" required>
+                 class="form-input" value="${address?.lastName || ''}">
         </div>
       </div>
 

@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS store_settings (
+  id TINYINT PRIMARY KEY,
+  low_stock_limit INT NOT NULL DEFAULT 4
+) ENGINE=InnoDB;
+INSERT IGNORE INTO store_settings(id) VALUES (1);
+
+CREATE TABLE IF NOT EXISTS product_reviews (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  product_id INT NOT NULL,
+  user_id INT NOT NULL,
+  rating TINYINT NOT NULL,
+  comment VARCHAR(800) NOT NULL,
+  is_visible BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY reviewer(product_id,user_id),
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

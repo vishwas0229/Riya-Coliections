@@ -49,6 +49,10 @@
         <!-- Profile Dashboard -->
         <section class="profile-dashboard">
             <div class="container">
+                <div id="email-status" class="account-notice" hidden>
+                    <span role="status"></span>
+                    <button type="button" class="btn btn--outline" hidden>Resend verification email</button>
+                </div>
                 <div class="dashboard-layout">
                     <!-- Sidebar Navigation -->
                     <aside class="dashboard-sidebar">
@@ -99,6 +103,11 @@
                                 <p class="tab-subtitle">Quick summary of your account activity</p>
                             </div>
 
+                            <details class="account-notice" id="order-updates">
+                                <summary>Order updates</summary>
+                                <div></div>
+                                <button type="button" class="btn btn--outline" hidden>Mark all as read</button>
+                            </details>
                             <!-- Stats Cards -->
                             <div class="stats-grid">
                                 <div class="stat-card">
@@ -197,10 +206,10 @@
                                     <label class="filter-label">Status:</label>
                                     <select class="filter-select" id="order-status-filter">
                                         <option value="">All Orders</option>
-                                        <option value="placed">Placed</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="confirmed">Confirmed</option>
                                         <option value="processing">Processing</option>
                                         <option value="shipped">Shipped</option>
-                                        <option value="out_for_delivery">Out for Delivery</option>
                                         <option value="delivered">Delivered</option>
                                         <option value="cancelled">Cancelled</option>
                                     </select>
@@ -269,16 +278,12 @@
                                             </div>
 
                                             <div class="form-group">
-                                                <label for="profile-last-name" class="form-label">
-                                                    Last Name
-                                                    <span class="required">*</span>
-                                                </label>
+                                                <label for="profile-last-name" class="form-label">Last Name (optional)</label>
                                                 <input type="text" 
                                                        id="profile-last-name" 
                                                        name="lastName" 
                                                        class="form-input" 
-                                                       placeholder="Enter your last name"
-                                                       required>
+                                                       placeholder="Enter your last name">
                                                 <div class="form-error" id="profile-last-name-error"></div>
                                             </div>
                                         </div>

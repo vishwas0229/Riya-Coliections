@@ -231,8 +231,7 @@ class AuthManager {
         pattern: /^[a-zA-Z\s]+$/
       },
       lastName: {
-        required: true,
-        minLength: 2,
+        required: false,
         maxLength: 50,
         pattern: /^[a-zA-Z\s]+$/
       },
@@ -527,7 +526,10 @@ class AuthManager {
         
         // Show success message
         if (window.NotificationManager) {
-          NotificationManager.show('Account created successfully! Welcome to Riya Collections!', 'success');
+          const sent = response.data.verification_sent;
+          NotificationManager.show(sent === true ? 'Account created. Check your email for the verification link.'
+            : sent === false ? 'Account created. Request another verification link in My Profile.'
+            : 'Account created successfully!', sent === false ? 'warning' : 'success');
         }
 
         // Redirect after short delay

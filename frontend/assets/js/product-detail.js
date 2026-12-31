@@ -237,6 +237,9 @@ class ProductDetailPage {
         this.relatedProducts = this.product.relatedProducts || [];
         
         this.renderProduct();
+        document.getElementById('ingredients-content').textContent = this.product.ingredients || 'No ingredient list provided.';
+        document.getElementById('usage-content').textContent = this.product.usageInstructions || 'No usage information provided.';
+        productTools.reviews(this.product, () => this.renderRating());
         this.hideLoading();
       } else {
         this.showError(response.message || 'Product not found');
@@ -858,8 +861,7 @@ class ProductDetailPage {
    * Add to compare
    */
   addToCompare() {
-    // TODO: Implement product comparison functionality
-    this.showNotification('Compare feature coming soon!', 'info');
+    productTools.compare(this.product);
   }
 
   /**
