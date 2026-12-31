@@ -1002,10 +1002,7 @@ class ProductsPage {
    */
   async addToCart(productId) {
     try {
-      if (!isAuthenticated()) {
-        this.showNotification('Please log in to add items to cart', 'warning');
-        return;
-      }
+      if (!requireCartLogin()) return;
 
       const response = await ApiService.cart.add({
         productId: parseInt(productId),
@@ -1014,11 +1011,6 @@ class ProductsPage {
 
       if (response.success) {
         this.showNotification('Product added to cart!', 'success');
-        
-        // Update cart count
-        if (window.Navigation) {
-          window.Navigation.updateCartCount();
-        }
       } else {
         this.showNotification(response.message || 'Failed to add product to cart', 'error');
       }

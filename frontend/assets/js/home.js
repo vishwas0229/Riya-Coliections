@@ -523,14 +523,7 @@ class HomePage {
       const product = this.featuredProducts.find(p => p.id == productId);
       if (!product) return;
 
-      // Check if user is authenticated
-      if (!isAuthenticated()) {
-        this.showNotification('Please log in to add items to cart', 'warning');
-        setTimeout(() => {
-          window.location.href = 'pages/login.html';
-        }, 1500);
-        return;
-      }
+      if (!requireCartLogin()) return;
 
       // Check stock availability
       if (product.stockQuantity <= 0) {
@@ -549,7 +542,6 @@ class HomePage {
 
       if (response.success) {
         this.showNotification(SUCCESS_MESSAGES.PRODUCT_ADDED_TO_CART, 'success');
-        this.updateCartCount();
       } else {
         this.showNotification(response.message || 'Failed to add product to cart', 'error');
       }
@@ -581,19 +573,6 @@ class HomePage {
     } catch (error) {
       console.error('Newsletter subscription error:', error);
       this.showNotification('Failed to subscribe. Please try again.', 'error');
-    }
-  }
-
-  /**
-   * Update cart count in navigation
-   */
-  updateCartCount() {
-    // This will be implemented when cart functionality is added
-    const cartCount = DOMUtils.getId('cart-count');
-    if (cartCount) {
-      // Get cart count from local storage or API
-      const count = 0; // Placeholder
-      cartCount.textContent = count;
     }
   }
 

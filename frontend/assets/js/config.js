@@ -226,7 +226,7 @@ const DEFAULT_FEATURES = {
   PRODUCT_COMPARISON: true,
   REVIEWS: true,
   SOCIAL_LOGIN: false,
-  GUEST_CHECKOUT: true,
+  GUEST_CHECKOUT: false,
   LIVE_CHAT: false,
   PWA: false,
   ANALYTICS: true,

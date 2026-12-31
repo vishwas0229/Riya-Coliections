@@ -46,6 +46,7 @@ class CartPage {
    * Initialize the cart page
    */
   async init() {
+    if (!requireCartLogin()) return;
     try {
       this.bindEvents();
       await this.loadCart();
@@ -125,51 +126,16 @@ class CartPage {
     try {
       this.showLoading();
       
-      // Try to get cart from API if user is authenticated
-      if (isAuthenticated()) {
-        const response = await ApiService.cart.get();
-        this.cartData = response.data;
-      } else {
-        // Get cart from local storage for guest users
-        this.cartData = this.getLocalCart();
-      }
-      
+      this.cartData = (await ApiService.cart.get()).data;
       this.renderCart();
       this.updateCartSummary();
-      
     } catch (error) {
-      console.error('Error loading cart:', error);
-      
-      // Fallback to local storage
-      this.cartData = this.getLocalCart();
-      this.renderCart();
-      this.updateCartSummary();
+      if (error.status !== 401) this.showError('Could not load your cart. Please refresh the page.');
     } finally {
       this.hideLoading();
     }
   }
-  
-  /**
-   * Get cart from local storage
-   */
-  getLocalCart() {
-    const cartData = CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA, {
-      items: [],
-      subtotal: 0,
-      total: 0,
-      itemCount: 0
-    });
-    
-    return cartData;
-  }
-  
-  /**
-   * Save cart to local storage
-   */
-  saveLocalCart() {
-    CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA, this.cartData);
-  }
-  
+
   /**
    * Show loading state
    */
@@ -396,21 +362,9 @@ class CartPage {
       
       if (newQuantity === item.quantity) return;
       
-      // Update locally first for immediate feedback
-      item.quantity = newQuantity;
+      this.cartData = (await ApiService.cart.update({ product_id: productId, quantity: newQuantity })).data;
       this.updateCartSummary();
       this.renderCart();
-      
-      // Update on server if authenticated
-      if (isAuthenticated()) {
-        await ApiService.cart.update({
-          product_id: productId,
-          quantity: newQuantity
-        });
-      } else {
-        this.saveLocalCart();
-      }
-      
       this.showSuccess('Cart updated successfully');
       
     } catch (error) {
@@ -427,22 +381,10 @@ class CartPage {
    */
   async removeItem(productId) {
     try {
-      // Remove locally first for immediate feedback
-      this.cartData.items = this.cartData.items.filter(item => item.product_id !== productId);
+      this.cartData = (await ApiService.cart.remove(productId)).data;
       this.updateCartSummary();
       this.renderCart();
-      
-      // Remove from server if authenticated
-      if (isAuthenticated()) {
-        await ApiService.cart.remove(productId);
-      } else {
-        this.saveLocalCart();
-      }
-      
       this.showSuccess('Item removed from cart');
-      
-      // Dispatch cart updated event
-      document.dispatchEvent(new CustomEvent('cartUpdated'));
       
     } catch (error) {
       console.error('Error removing item:', error);
@@ -584,18 +526,10 @@ class CartPage {
     try {
       this.hideClearCartModal();
       
-      if (isAuthenticated()) await ApiService.cart.clear();
-      this.cartData = { items: [], subtotal: 0, total: 0, itemCount: 0 };
-
+      this.cartData = (await ApiService.cart.clear()).data;
       this.renderCart();
       this.updateCartSummary();
-      
-      if (!isAuthenticated()) this.saveLocalCart();
-
       this.showSuccess('Cart cleared successfully');
-      
-      // Dispatch cart updated event
-      document.dispatchEvent(new CustomEvent('cartUpdated'));
       
     } catch (error) {
       console.error('Error clearing cart:', error);
@@ -619,11 +553,7 @@ class CartPage {
       return;
     }
     
-    // Save cart data to ensure it's available in checkout
-    if (!isAuthenticated()) {
-      this.saveLocalCart();
-    }
-    
+    if (!requireCartLogin()) return;
     // Redirect to checkout page
     window.location.href = 'checkout.html';
   }

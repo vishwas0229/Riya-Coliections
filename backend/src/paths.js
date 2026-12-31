@@ -10,3 +10,11 @@ export const paths = {
   legacyUploads: resolve(root, 'public/uploads'),
   migrations: resolve(root, 'backend/database/migrations'),
 };
+
+// Publish just the web assets needed by the shared theme.
+export const fonts = {
+  'remixicon.css': resolve(root, 'node_modules/remixicon/fonts/remixicon.css'),
+  'remixicon.woff2': resolve(root, 'node_modules/remixicon/fonts/remixicon.woff2'),
+  'inter.woff2': resolve(root, 'node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'),
+  'playfair.woff2': resolve(root, 'node_modules/@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2'),
+};
