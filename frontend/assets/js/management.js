@@ -191,7 +191,7 @@ const management = (() => {
           if (await action() === false) return;
           NotificationManager.show('Saved successfully', 'success');
           window.adminDashboard.loadDashboardData();
-          if (name === 'inventory') window.adminProductManager?.loadProducts();
+          if (name === 'inventory' || name === 'settings') window.adminProductManager?.loadProducts();
           if (ticket === revision) open(name);
         } catch (err) {
           button.disabled = false;

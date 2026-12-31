@@ -209,6 +209,8 @@ await api('PUT','/admin/settings',{store_name:'e-Com',delivery_fee:50,tax_rate:1
 console.log('Admin storefront controls and private inbox isolation passed');
 await api('PUT','/admin/settings',{limit:2});
 assert.equal((await api('GET','/admin/settings')).low_stock_limit,2);
+const stockList = await fetch(origin+'/api/admin/products',{headers:{Authorization:'Bearer '+token}});
+assert.equal((await stockList.json()).pagination.low_stock_limit,2);
 await api('PUT', '/payments/cod/confirm/1', {}, 400);
 await api('PUT', '/orders/1/status', {status:'processing'});
 await api('PUT', '/orders/1/status', {status:'shipped', tracking_number:'TEST-123'});

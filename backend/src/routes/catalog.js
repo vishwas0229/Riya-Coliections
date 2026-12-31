@@ -84,7 +84,12 @@ function list(adminView = false) {
       args,
     );
     const products = await query(projection + where + ' ORDER BY ' + sort + ',p.id DESC' + pager.limit, args);
-    ok(res, products.map(productView), 200, pager.meta(total));
+    const pagination = pager.meta(total);
+    if (adminView) {
+      const limits = await one('SELECT low_stock_limit FROM store_settings WHERE id=1');
+      pagination.low_stock_limit = limits.low_stock_limit;
+    }
+    ok(res, products.map(productView), 200, pagination);
   };
 }
 routes.get(['/products', '/products/search', '/products/featured', '/categories/:id/products'], list());

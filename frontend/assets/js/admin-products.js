@@ -202,6 +202,7 @@ class AdminProductManager {
       
       if (data.success) {
         this.products = data.data.products;
+        this.lowStockLimit = data.data.pagination.lowStockLimit ?? 4;
         this.totalItems = data.data.pagination.totalItems;
         this.updateProductsTable();
         this.updatePagination(data.data.pagination);
@@ -399,7 +400,7 @@ class AdminProductManager {
     const activeCount = this.products.filter(p => p.isActive).length;
     if (activeEl) activeEl.textContent = activeCount;
     
-    const lowStockCount = this.products.filter(p => p.stockQuantity <= 10 && p.stockQuantity > 0).length;
+    const lowStockCount = this.products.filter(p => p.isActive && p.stockQuantity <= this.lowStockLimit).length;
     if (lowStockEl) lowStockEl.textContent = lowStockCount;
   }
 
@@ -544,6 +545,7 @@ class AdminProductManager {
     document.getElementById('productPrice').value = product.price || '';
     document.getElementById('productStock').value = product.stockQuantity ?? '';
     document.getElementById('productActive').checked = product.isActive !== false;
+    document.getElementById('productFeatured').checked = Boolean(product.isFeatured);
 
     // Load existing images
     try {
@@ -588,6 +590,7 @@ class AdminProductManager {
     delete productData.images;
     // Convert checkbox value
     productData.is_active = document.getElementById('productActive').checked;
+    productData.is_featured = document.getElementById('productFeatured').checked;
     
     // Convert numeric values
     productData.price = parseFloat(productData.price);
@@ -915,8 +918,7 @@ class AdminProductManager {
    */
   getStockLevel(quantity) {
     if (quantity === 0) return 'out';
-    if (quantity <= 5) return 'low';
-    if (quantity <= 10) return 'medium';
+    if (quantity <= this.lowStockLimit) return 'low';
     return 'high';
   }
 
@@ -925,8 +927,7 @@ class AdminProductManager {
    */
   getStockStatusText(quantity) {
     if (quantity === 0) return 'Out of Stock';
-    if (quantity <= 5) return 'Critical';
-    if (quantity <= 10) return 'Low Stock';
+    if (quantity <= this.lowStockLimit) return 'Low Stock';
     return 'In Stock';
   }
 
