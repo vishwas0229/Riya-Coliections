@@ -1308,3 +1308,10 @@
     transform: none;
   }
 }
+.page-search__input, .products-main, .sort-dropdown { min-width: 0; }
+@media (max-width: 380px) {
+  .toolbar-right { flex-wrap: wrap; gap: .65rem; }
+  .sort-dropdown { flex-basis: 100%; }
+  .sort-menu { min-width: 0; width: 100%; }
+  .product-card__footer { flex-wrap: wrap; }
+}

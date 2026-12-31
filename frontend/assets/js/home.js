@@ -29,15 +29,6 @@ class HomePage {
    * Setup event listeners
    */
   setupEventListeners() {
-    // Hero scroll button
-    const heroScrollBtn = DOMUtils.getElement('.hero__scroll-link');
-    if (heroScrollBtn) {
-      DOMUtils.addEventListener(heroScrollBtn, 'click', (e) => {
-        e.preventDefault();
-        DOMUtils.scrollTo('#categories', UI_CONFIG.HEADER_HEIGHT);
-      });
-    }
-
     // Featured products navigation
     const prevBtn = DOMUtils.getId('featured-prev');
     const nextBtn = DOMUtils.getId('featured-next');
@@ -108,13 +99,6 @@ class HomePage {
    * Initialize animations
    */
   initializeAnimations() {
-    // Animate hero stats counters
-    const statNumbers = DOMUtils.getElements('.hero__stat-number');
-    statNumbers.forEach(stat => {
-      const targetValue = parseInt(stat.dataset.count);
-      AnimationUtils.animateCounter(stat, 0, targetValue, 2000);
-    });
-
     // Add reveal animation to sections
     const sections = DOMUtils.getElements('.section');
     sections.forEach(section => {

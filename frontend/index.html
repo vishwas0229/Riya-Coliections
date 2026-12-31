@@ -28,76 +28,24 @@
     <main class="main" role="main">
         <!-- Hero Section -->
         <section class="hero" id="home" aria-labelledby="hero-title">
-            <div class="hero__container container">
-                <div class="hero__content">
-                    <div class="hero__text">
-                        <span class="hero__subtitle">Premium Beauty Collection</span>
-                        <h1 class="hero__title" id="hero-title">
-                            Discover Your 
-                            <span class="hero__title-accent">Natural Beauty</span>
-                        </h1>
-                        <p class="hero__description">
-                            Explore our curated collection of premium cosmetics and beauty products. 
-                            From face makeup to skincare, find everything you need to enhance your natural glow.
-                        </p>
-                        <div class="hero__buttons">
-                            <a href="#featured-products" class="btn btn--primary hero__cta" aria-describedby="cta-description">
-                                Shop Now
-                                <i class="ri-arrow-right-line" aria-hidden="true"></i>
-                            </a>
-                            <div id="cta-description" class="sr-only">Browse our featured products collection</div>
-                            <a href="#categories" class="btn btn--outline hero__explore">
-                                Explore Categories
-                            </a>
-                        </div>
-                        
-                        <!-- Hero Stats -->
-                        <div class="hero__stats" role="region" aria-label="Company statistics">
-                            <div class="hero__stat">
-                                <span class="hero__stat-number" data-count="500" aria-label="500 premium products">0</span>
-                                <span class="hero__stat-text">Premium Products</span>
-                            </div>
-                            <div class="hero__stat">
-                                <span class="hero__stat-number" data-count="50" aria-label="50 top brands">0</span>
-                                <span class="hero__stat-text">Top Brands</span>
-                            </div>
-                            <div class="hero__stat">
-                                <span class="hero__stat-number" data-count="10000" aria-label="10,000 happy customers">0</span>
-                                <span class="hero__stat-text">Happy Customers</span>
-                            </div>
-                        </div>
+            <div class="hero__content container">
+                <div class="hero__text">
+                    <span class="hero__subtitle">The beauty edit</span>
+                    <h1 class="hero__title" id="hero-title">Discover Your <span>Natural Beauty</span></h1>
+                    <p class="hero__description">From everyday skincare to a bold red lip, find the beauty essentials that feel like you.</p>
+                    <div class="hero__buttons">
+                        <a href="pages/products.html" class="btn btn--primary">Shop now <i class="ri-arrow-right-line" aria-hidden="true"></i></a>
+                        <a href="#categories" class="btn btn--outline">Shop by category</a>
                     </div>
-                    
-                    <div class="hero__image">
-                        <div class="hero__image-container">
-                            <img src="assets/hero-img-optimized.jpg" alt="Collection of premium beauty products including makeup, skincare, and cosmetics arranged elegantly" class="hero__img">
-                            <div class="hero__image-decoration" aria-hidden="true"></div>
-                        </div>
-                        
-                        <!-- Floating Elements -->
-                        <div class="hero__floating-elements" aria-hidden="true">
-                            <div class="hero__floating-card hero__floating-card--1">
-                                <i class="ri-star-fill" aria-hidden="true"></i>
-                                <span>Premium Quality</span>
-                            </div>
-                            <div class="hero__floating-card hero__floating-card--2">
-                                <i class="ri-truck-line" aria-hidden="true"></i>
-                                <span>Free Shipping</span>
-                            </div>
-                            <div class="hero__floating-card hero__floating-card--3">
-                                <i class="ri-shield-check-line" aria-hidden="true"></i>
-                                <span>100% Authentic</span>
-                            </div>
-                        </div>
+                    <div class="hero__perks">
+                        <span><i class="ri-hand-coin-line" aria-hidden="true"></i>Cash on delivery</span>
+                        <span><i class="ri-truck-line" aria-hidden="true"></i>Order tracking</span>
                     </div>
                 </div>
-                
-                <!-- Scroll Indicator -->
-                <div class="hero__scroll">
-                    <a href="#categories" class="hero__scroll-link" aria-label="Scroll down to categories section">
-                        <span>Scroll Down</span>
-                        <i class="ri-arrow-down-line" aria-hidden="true"></i>
-                    </a>
+                <div class="mirror">
+                    <img src="assets/hero-img-optimized.jpg" alt="Beauty look with smoky eyes and a deep red lip" fetchpriority="high">
+                    <span class="mirror__star" aria-hidden="true">✦</span>
+                    <a href="#featured-products" class="mirror__label"><i class="ri-sparkling-line" aria-hidden="true"></i>Featured picks ↗</a>
                 </div>
             </div>
         </section>
@@ -327,7 +275,7 @@
     </div>
 
     
-    <!-- Simple Home Script (No API dependency) -->
+    <!-- Storefront scripts -->
     <script src="assets/js/config.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/api.js"></script>
