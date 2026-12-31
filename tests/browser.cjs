@@ -1,6 +1,7 @@
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { readFileSync } = require('node:fs');
 const origin = 'http://127.0.0.1:8010';
 
 async function shop(browser) {
@@ -60,7 +61,15 @@ async function shop(browser) {
     const fits = await page.evaluate(() => {
       const links = [...document.querySelectorAll('.hero a')];
       const bottom = document.querySelector('.hero').getBoundingClientRect().bottom;
-      return Math.abs(bottom - innerHeight) < 2 &&
+      const left = document.querySelector('.hero__title').getBoundingClientRect().left;
+      const logo = document.querySelector('.store-brand').getBoundingClientRect().left;
+      if (innerWidth >= 1280 && (left > innerWidth * .055 || Math.abs(logo - left) > 1)) return false;
+      const controls = [...document.querySelectorAll('.store-tools > a, button, .hero a, .product__action-btn')];
+      const glossy = controls.filter(el => el.offsetWidth).every(el => {
+        const style = getComputedStyle(el);
+        return style.backgroundImage !== 'none' && style.boxShadow !== 'none';
+      });
+      return glossy && Math.abs(bottom - innerHeight) < 2 &&
         document.documentElement.scrollWidth <= innerWidth && links.length === 3 &&
         links.every(link => {
           const rect = link.getBoundingClientRect();
@@ -97,12 +106,37 @@ async function shop(browser) {
   }
   await page.setViewportSize({ width: 1280, height: 850 });
   console.log('Guest cart guards, legacy cart cleanup and mobile navigation passed');
+  await page.goto('/pages/help.html');
+  const contact = '#store-links a[href="/pages/contact.html"]';
+  assert.ok(await page.isVisible(contact));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('#menu-toggle');
+  await page.click(contact);
+  await page.waitForSelector('#contact-form');
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Contact at ' + width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fill({ name: 'Guest Buyer', email: 'guest@example.test', order_number: 'RC12345',
+    message: 'Please check my delivery date.' });
+  await page.selectOption('[name="topic"]', 'order');
+  await page.click('#contact-form button');
+  await page.waitForSelector('#contact-success');
+  const support = readFileSync(process.env.MAIL_CAPTURE, 'utf8').trim().split('\n')
+    .map(line => JSON.parse(line)).find(mail => mail.body.includes('Please check my delivery date.'));
+  assert.equal(support.to, process.env.SUPPORT_EMAIL || process.env.STORE_NOTIFY_EMAIL);
+  assert.equal(support.replyTo, 'guest@example.test');
+  assert.match(support.body, /Order: RC12345/);
+  await page.click('#contact-success button');
+  assert.equal(await page.inputValue('#contact-message'), '');
+  console.log('Guest contact form, responsive layout, support mailbox and Reply-To passed');
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.goto('/pages/register.html');
   await fill({ ...buyer, ...credentials, confirmPassword: credentials.password });
   await page.locator('#terms-agreement').evaluate((el) => el.click());
   await page.click('#register-btn');
   await page.waitForFunction(() => !!localStorage.riya_auth_token);
-  const { readFileSync } = require('node:fs');
   const verification = readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\n')
     .map(line => JSON.parse(line)).find(m => m.to === credentials.email && m.body.includes('#verify='));
   assert.ok(verification);

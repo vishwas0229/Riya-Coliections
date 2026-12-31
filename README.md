@@ -86,6 +86,9 @@ At checkout, select **Send order updates by SMS** on the review step. Use an Ind
 | `SMTP_USER` and `SMTP_PASS` | Provider login and SMTP password or app password |
 | `SMTP_FROM` | Authorized sender address |
 | `STORE_NOTIFY_EMAIL` | Optional store inbox receiving separate order notifications |
+| `SUPPORT_EMAIL` | Optional Contact Us mailbox. Defaults to `STORE_NOTIFY_EMAIL`, then `SMTP_FROM`. |
+
+Visitors can send a customer service request at [/contact](http://127.0.0.1:8000/contact) without signing in. The server sends one plain-text message through SMTP and sets Reply-To to the visitor's address. This address is self-reported. Confirm account ownership before sharing order information. The form allows five requests per IP in 15 minutes. Messages go to the inbox and are not saved in the store database.
 
 Use `npm run smtp:verify` to check the connection and login without sending mail. Restart Node after editing the environment.
 

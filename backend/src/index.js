@@ -4,6 +4,7 @@ import { paths, fonts } from './paths.js';
 import { env, one, pool } from './db.js';
 import { startMailer, enabled } from './services/mail.js';
 import { ok } from './http.js';
+import contact from './routes/contact.js';
 import accounts from './routes/auth.js';
 import products from './routes/catalog.js';
 import customer from './routes/customer.js';
@@ -40,7 +41,7 @@ app.get('/api/health', async (req, res) => {
   await one('SELECT id,channel FROM store_outbox LIMIT 1');
   ok(res, { status: 'healthy', database: 'connected', smtp: enabled ? 'configured' : 'disabled' });
 });
-app.use('/api', accounts, products, customer, orders, management);
+app.use('/api', contact, accounts, products, customer, orders, management);
 app.use('/api', (req, res) => res.status(404).json({ success: false, message: 'Endpoint unavailable' }));
 app.get(['/orders', '/pages/orders.html'], (req, res) => res.redirect('/pages/profile.html#orders'));
 app.get('/admin', (req, res) => res.redirect('/pages/admin-login.html'));
@@ -51,6 +52,7 @@ for (const name of [
   'products',
   'product',
   'help',
+  'contact',
   'profile',
   'wishlist',
   'login',
