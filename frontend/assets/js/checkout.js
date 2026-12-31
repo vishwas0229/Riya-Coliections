@@ -76,10 +76,7 @@ class CheckoutPage {
    */
   async init() {
     try {
-      if (!isAuthenticated()) {
-        location.assign('login.html?redirect=' + encodeURIComponent(location.href));
-        return;
-      }
+      if (!requireCartLogin()) return;
       this.bindEvents();
       const methods = (await api.get('/payments/methods')).data;
       for (const radio of this.elements.paymentRadios) {
@@ -203,19 +200,8 @@ class CheckoutPage {
    */
   async loadCartData() {
     try {
-      if (isAuthenticated()) {
-        const response = await ApiService.cart.get();
-        this.cartData = response.data;
-      } else {
-        // Get cart from local storage for guest users
-        this.cartData = CONFIG_UTILS.getStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA, {
-          items: [],
-          subtotal: 0,
-          total: 0,
-          itemCount: 0
-        });
-      }
-      
+      this.cartData = (await ApiService.cart.get()).data;
+
       // Redirect to cart if empty
       if (!this.cartData || !this.cartData.items || this.cartData.items.length === 0) {
         this.showError('Your cart is empty. Redirecting to cart page...');
@@ -914,8 +900,7 @@ class CheckoutPage {
    */
   showOrderSuccess() {
     sessionStorage.removeItem('riya_checkout');
-    CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA);
-    document.dispatchEvent(new CustomEvent('cartUpdated'));
+    document.dispatchEvent(new CustomEvent('cartCount', { detail: 0 }));
     
     // Go to success step
     this.goToStep(4);
@@ -962,31 +947,6 @@ class CheckoutPage {
         </div>
       </div>
     `;
-  }
-  
-  /**
-   * Clear cart after successful order
-   */
-  async clearCart() {
-    try {
-      if (isAuthenticated()) {
-        // Clear cart via API
-        await ApiService.cart.clear();
-      } else {
-        CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA);
-      }
-      
-      // Update cart count in navigation
-      const cartCount = document.getElementById('cart-count');
-      if (cartCount) {
-        cartCount.textContent = '0';
-      }
-      
-    } catch (error) {
-      console.error('Error clearing cart:', error);
-      // Clear local storage as fallback
-      CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA);
-    }
   }
   
   /**

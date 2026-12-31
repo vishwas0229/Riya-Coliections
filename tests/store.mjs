@@ -28,8 +28,19 @@ async function api(method, path, body, expected = 200) {
   return json.data;
 }
 await api('GET', '/health');
+await api('GET', '/cart', undefined, 401);
+await api('POST', '/cart/add', { productId: 1, quantity: 1 }, 401);
+await api('PUT', '/cart/update', { productId: 1, quantity: 2 }, 401);
+await api('DELETE', '/cart/remove/1', undefined, 401);
+await api('DELETE', '/cart/clear', undefined, 401);
+assert.equal(sql('SELECT COUNT(*) FROM cart_items'), '0');
 for (const [path, type] of [
   ['/assets/css/main.css', 'text/css'],
+  ['/assets/css/theme.css', 'text/css'],
+  ['/assets/fonts/remixicon.css', 'text/css'],
+  ['/assets/fonts/inter.woff2', 'font/woff2'],
+  ['/assets/fonts/playfair.woff2', 'font/woff2'],
+  ['/assets/fonts/remixicon.woff2', 'font/woff2'],
   ['/assets/js/api.js', 'javascript'],
   ['/assets/logo.svg', 'image/svg+xml'],
   ['/assets/categories/Face_Makeup.png', 'image/png'],

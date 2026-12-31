@@ -795,6 +795,7 @@ class ProductDetailPage {
    * Add product to cart
    */
   async addToCart() {
+    if (!requireCartLogin()) return;
     if (this.isLoading || !this.product || this.product.stockQuantity === 0) {
       return;
     }
@@ -810,14 +811,8 @@ class ProductDetailPage {
         addToCartBtn.disabled = true;
       }
 
-      // Add to cart via Cart component
-      if (window.Cart) {
-        await window.Cart.addItem(this.productId, this.quantity);
-        this.showNotification(`${this.product.name} added to cart!`, 'success');
-      } else {
-        throw new Error('Cart system not available');
-      }
-
+      await ApiService.cart.add({ productId: this.productId, quantity: this.quantity });
+      this.showNotification(`${this.product.name} added to cart!`, 'success');
     } catch (error) {
       console.error('Add to cart error:', error);
       this.showNotification(error.message || 'Failed to add product to cart', 'error');
@@ -983,10 +978,9 @@ class ProductDetailPage {
         DOMUtils.addEventListener(addToCartBtn, 'click', async (e) => {
           e.stopPropagation();
           try {
-            if (window.Cart) {
-              await window.Cart.addItem(parseInt(productId), 1);
-              this.showNotification('Product added to cart!', 'success');
-            }
+            if (!requireCartLogin()) return;
+            await ApiService.cart.add({ productId: Number(productId), quantity: 1 });
+            this.showNotification('Product added to cart!', 'success');
           } catch (error) {
             this.showNotification('Failed to add product to cart', 'error');
           }

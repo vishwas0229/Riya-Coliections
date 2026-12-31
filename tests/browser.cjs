@@ -35,8 +35,40 @@ async function shop(browser) {
   async function fill(fields) {
     for (const [name, value] of Object.entries(fields)) await page.fill('[name="' + name + '"]', value);
   }
+  let writes = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/cart/add')) writes++;
+  });
+  async function checkLogin(target) {
+    await page.waitForURL('**/pages/login.html?**');
+    assert.equal(new URL(page.url()).searchParams.get('redirect'), target);
+    assert.equal(await page.evaluate(() => localStorage.getItem('riya_cart_data')), null);
+    assert.equal(writes, 0);
+  }
   await page.goto('/');
-  await page.waitForSelector('.product__card');
+  await page.evaluate(() => localStorage.setItem('riya_cart_data', JSON.stringify({ count: 4, items: [{}] })));
+  await page.reload();
+  await page.locator('.product__add-to-cart').first().click();
+  await checkLogin('/');
+  await page.goto('/pages/products.html');
+  await page.locator('.product-card__add-to-cart:enabled').first().click();
+  await checkLogin('/pages/products.html');
+  await page.goto('/pages/help.html');
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.click('#menu-toggle');
+  await page.waitForSelector('#store-links a');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#store-links'), false);
+  await page.click('#search-btn');
+  await page.fill('#search-input', 'Serum');
+  await page.click('.search-suggestion__quick-add');
+  await checkLogin('/pages/help.html');
+  for (const name of ['cart', 'checkout']) {
+    await page.goto('/pages/' + name + '.html', { waitUntil: 'commit' });
+    await checkLogin('/pages/' + name + '.html');
+  }
+  await page.setViewportSize({ width: 1280, height: 850 });
+  console.log('Guest cart guards, legacy cart cleanup and mobile navigation passed');
   await page.goto('/pages/register.html');
   await fill({ ...buyer, ...credentials, confirmPassword: credentials.password });
   await page.locator('#terms-agreement').evaluate((el) => el.click());
@@ -65,9 +97,13 @@ async function shop(browser) {
   await page.click('#forgot-password-form button[type="submit"]');
   await page.waitForURL('**/login.html');
   console.log('Browser SMTP password reset passed');
+  await page.goto('/pages/product.html?id=1');
+  await page.click('#add-to-cart-btn');
+  await checkLogin('/pages/product.html?id=1');
   await fill(credentials);
   await page.click('#login-btn');
-  await page.waitForFunction(() => !!localStorage.riya_auth_token);
+  await page.waitForURL('**/pages/product.html?id=1');
+  assert.equal(writes, 0);
   await page.goto('/pages/products.html');
   await page.waitForSelector('.product-card');
   await page.fill('#page-search-input', 'Serum');
@@ -87,7 +123,19 @@ async function shop(browser) {
     page.click('#add-to-cart-btn'),
   ]);
   assert.equal(added.status(), 200);
+  await page.waitForFunction(() => document.querySelector('#cart-count').textContent === '1');
+  assert.equal(writes, 1);
   await page.goto('/pages/cart.html');
+  await page.waitForSelector('#cart-items-list .quantity-input');
+  await page.click('#cart-items-list .wishlist-btn');
+  await page.waitForSelector('#cart-empty');
+  await page.goto('/pages/wishlist.html');
+  assert.equal(await page.locator('#saved-products li').count(), 1);
+  await page.click('#saved-products a');
+  await page.waitForURL('**/product.html?id=1');
+  await page.click('#add-to-cart-btn');
+  await page.waitForFunction(() => document.querySelector('#cart-count').textContent === '1');
+  await page.click('#bag-link');
   await page.waitForSelector('#cart-items-list .quantity-input');
   await page.reload();
   await page.click('#checkout-btn');
@@ -102,7 +150,10 @@ async function shop(browser) {
   await page.click('#place-order-btn');
   await page.waitForSelector('#order-confirmation-details .info-value');
   await page.goto('/pages/profile.html#orders');
+  await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForSelector('.order-number');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.locator('.order-actions button').first().click();
   await page.waitForSelector('#order-detail-modal.active .order-totals');
   await page.goto('/pages/product.html?id=1');
@@ -122,7 +173,11 @@ async function shop(browser) {
   await page.click('#loginBtn');
   await page.waitForURL('**/admin-dashboard.html');
   await page.waitForSelector('#recentOrdersBody tr td:nth-child(2)');
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.click('#admin-menu-toggle');
   await page.click('.admin-nav-link[data-section="products"]');
+  assert.equal(await page.getAttribute('#admin-menu-toggle', 'aria-expanded'), 'false');
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.locator('#productsTableBody .action-btn--edit').first().click();
   await page.fill('#productPrice', '349');
   const [edit] = await Promise.all([

@@ -1,6 +1,6 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { paths } from './paths.js';
+import { paths, fonts } from './paths.js';
 import { env, one, pool } from './db.js';
 import { startMailer, enabled } from './services/mail.js';
 import { ok } from './http.js';
@@ -62,6 +62,9 @@ for (const name of [
   );
 }
 // Preserve storefront URLs already stored in MySQL and linked from HTML.
+for (const [name, file] of Object.entries(fonts)) {
+  app.get('/assets/fonts/' + name, (req, res) => res.sendFile(file));
+}
 app.use(express.static(paths.frontend, { dotfiles: 'deny' }));
 app.use('/assets', express.static(paths.images, { dotfiles: 'deny', index: false }));
 app.use('/uploads', express.static(paths.uploads, { dotfiles: 'deny', index: false }));

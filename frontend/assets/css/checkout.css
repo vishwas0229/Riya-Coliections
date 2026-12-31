@@ -1075,3 +1075,16 @@
 .success {
   border-color: var(--success-color) !important;
 }
+
+@media (max-width: 600px) {
+  .checkout-section { padding-block: 2rem; }
+  .checkout-step { padding: 1.1rem; }
+  .checkout-progress { margin-bottom: 1.5rem; }
+  .progress-steps { gap: .25rem; justify-content: space-around; }
+  .step-number { width: 2.3rem; height: 2.3rem; }
+  .step-label { font-size: .78rem; }
+  .step-title { font-size: 1.4rem; }
+  .form-row { grid-template-columns: minmax(0, 1fr); }
+  .step-actions { flex-wrap: wrap; }
+  .step-actions .btn { width: 100%; }
+}

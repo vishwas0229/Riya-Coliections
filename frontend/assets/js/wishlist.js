@@ -2,7 +2,7 @@
   const status = document.querySelector('#saved-status');
   const list = document.querySelector('#saved-products');
   if (!Wishlist.key()) {
-    status.innerHTML = '<a href="login.html">Sign in</a> to see your saved products.';
+    status.innerHTML = '<a href="login.html?redirect=%2Fpages%2Fwishlist.html">Sign in</a> to see your saved products.';
     return;
   }
   function updateCount() {

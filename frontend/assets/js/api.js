@@ -73,7 +73,10 @@ class ApiClient {
       switch (response.status) {
         case 401:
           this.removeAuthToken();
-          throw new Error(ERROR_MESSAGES.AUTHENTICATION);
+          CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA);
+          CONFIG_UTILS.removeStorageItem('refresh_token');
+          document.dispatchEvent(new Event('sessionExpired'));
+          throw Object.assign(new Error(ERROR_MESSAGES.AUTHENTICATION), { status: 401 });
         case 403:
           throw new Error(ERROR_MESSAGES.AUTHORIZATION);
         case 404:
@@ -341,6 +344,32 @@ class ApiClient {
 
 // Create API client instance
 const api = new ApiClient();
+
+// Discard carts written by older guest sessions. Only the signed-in account owns a cart.
+CONFIG_UTILS.removeStorageItem(APP_CONFIG.STORAGE_KEYS.CART_DATA);
+
+function requireCartLogin() {
+  if (api.getAuthToken()) return true;
+  const back = location.pathname + location.search + location.hash;
+  const login = '/pages/login.html?redirect=' + encodeURIComponent(back) + '&reason=cart';
+  if (/\/(cart|checkout)\.html$/.test(location.pathname)) location.replace(login);
+  else location.assign(login);
+  return false;
+}
+
+async function cartRequest(request) {
+  if (!requireCartLogin()) throw new Error('Sign in to use your cart.');
+  try {
+    const response = await request();
+    if (response.success) {
+      document.dispatchEvent(new CustomEvent('cartCount', { detail: response.data.count }));
+    }
+    return response;
+  } catch (error) {
+    if (error.status === 401) requireCartLogin();
+    throw error;
+  }
+}
 
 // Keep the API response envelope intact and adapt only fields used by the views.
 function viewFields(record) {
@@ -715,7 +744,7 @@ const ApiService = {
      * @returns {Promise<Object>} Cart data
      */
     async get() {
-      return api.get(API_CONFIG.ENDPOINTS.CART.GET);
+      return cartRequest(() => api.get(API_CONFIG.ENDPOINTS.CART.GET));
     },
 
     /**
@@ -724,7 +753,7 @@ const ApiService = {
      * @returns {Promise<Object>} Add response
      */
     async add(item) {
-      return api.post(API_CONFIG.ENDPOINTS.CART.ADD, item);
+      return cartRequest(() => api.post(API_CONFIG.ENDPOINTS.CART.ADD, item));
     },
 
     /**
@@ -733,7 +762,7 @@ const ApiService = {
      * @returns {Promise<Object>} Update response
      */
     async update(item) {
-      return api.put(API_CONFIG.ENDPOINTS.CART.UPDATE, item);
+      return cartRequest(() => api.put(API_CONFIG.ENDPOINTS.CART.UPDATE, item));
     },
 
     /**
@@ -742,7 +771,7 @@ const ApiService = {
      * @returns {Promise<Object>} Remove response
      */
     async remove(itemId) {
-      return api.delete(`${API_CONFIG.ENDPOINTS.CART.REMOVE}/${itemId}`);
+      return cartRequest(() => api.delete(`${API_CONFIG.ENDPOINTS.CART.REMOVE}/${itemId}`));
     },
 
     /**
@@ -750,7 +779,7 @@ const ApiService = {
      * @returns {Promise<Object>} Clear response
      */
     async clear() {
-      return api.delete(API_CONFIG.ENDPOINTS.CART.CLEAR);
+      return cartRequest(() => api.delete(API_CONFIG.ENDPOINTS.CART.CLEAR));
     }
   },
 

@@ -4,14 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shopping help · Riya Collections</title>
+  <link rel="stylesheet" href="/assets/css/main.css">
   <link rel="stylesheet" href="/assets/css/support.css">
+    <link rel="stylesheet" href="/assets/css/theme.css">
 </head>
 <body>
-  <header><a href="/"><img src="/assets/logo.svg" alt="Riya Collections" width="128"></a>
-    <nav><a href="products.html">Shop</a><a href="wishlist.html">Wishlist</a><a href="profile.html#orders">Orders</a><a href="cart.html">Cart</a></nav>
-  </header>
-  <main>
-    <h1>Shopping help</h1>
+  <header class="store-header" id="header"></header>
+  <main class="main">
+    <section class="page-header">
+      <div class="container page-header__content">
+        <nav aria-label="Breadcrumb" class="breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span aria-current="page">Shopping help</span></nav>
+        <h1 class="page-header__title">Shopping help</h1>
+      </div>
+    </section>
+    <div class="container support-content">
     <section id="about"><h2>About Riya Collections</h2>
       <p>Browse <a href="products.html">makeup, hair care and skincare</a>. Sign in to save products, keep a cart and place orders.</p>
     </section>
@@ -28,7 +34,15 @@
       <h3>Having trouble signing in?</h3>
       <p>Use your registration email. If you requested a reset, check your spam folder and confirm that the email address is correct before trying again.</p>
     </section>
+    </div>
   </main>
+    <footer class="store-footer"></footer>
 
+  <script src="/assets/js/config.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/components/notifications.js"></script>
+    <script src="/assets/js/components/navigation.js"></script>
+    <script src="/assets/js/components/search.js"></script>
 </body>
 </html>

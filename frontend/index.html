@@ -18,91 +18,11 @@
     <link rel="stylesheet" href="assets/css/home.css">
     <link rel="stylesheet" href="assets/css/accessibility.css">
     
-    <!-- Font preconnect for performance -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/assets/css/theme.css">
 </head>
 <body>
     <!-- Navigation Header -->
-    <header class="header" id="header" role="banner">
-        <nav class="nav container" role="navigation" aria-label="Main navigation">
-            <div class="nav__brand">
-                <img src="assets/logo.svg" alt="Riya Collections - Premium Cosmetics" class="nav__logo">
-                <span class="nav__title">Riya Collections</span>
-            </div>
-            
-            <div class="nav__menu" id="nav-menu" role="menu">
-                <ul class="nav__list" role="menubar">
-                    <li class="nav__item" role="none">
-                        <a href="#home" class="nav__link active-link" role="menuitem" aria-current="page">Home</a>
-                    </li>
-                    <li class="nav__item" role="none">
-                        <a href="#categories" class="nav__link" role="menuitem">Categories</a>
-                    </li>
-                    <li class="nav__item" role="none">
-                        <a href="pages/products.html" class="nav__link" role="menuitem">Products</a>
-                    </li>
-                    <li class="nav__item" role="none">
-                        <a href="pages/help.html#about" class="nav__link" role="menuitem">About</a>
-                    </li>
-                    <li class="nav__item" role="none">
-                        <a href="pages/help.html#faq" class="nav__link" role="menuitem">Help</a>
-                    </li>
-                </ul>
-                
-                <button class="nav__close" id="nav-close" aria-label="Close navigation menu">
-                    <i class="ri-close-line" aria-hidden="true"></i>
-                </button>
-            </div>
-            
-            <div class="nav__actions">
-                <button class="nav__search-btn" id="search-btn" aria-label="Search products" aria-expanded="false" aria-controls="search-overlay">
-                    <i class="ri-search-line" aria-hidden="true"></i>
-                </button>
-                
-                <a href="pages/cart.html" class="nav__cart" aria-label="Shopping cart, 0 items">
-                    <i class="ri-shopping-bag-line" aria-hidden="true"></i>
-                    <span class="nav__cart-count" id="cart-count" aria-label="Cart items count">0</span>
-                </a>
-                
-                <div class="nav__user">
-                    <button class="nav__user-btn" id="user-btn" aria-label="User account menu" aria-expanded="false" aria-haspopup="true" aria-controls="user-menu">
-                        <i class="ri-user-line" aria-hidden="true"></i>
-                    </button>
-                    <div class="nav__user-menu" id="user-menu" role="menu" aria-hidden="true">
-                        <a href="pages/login.html" class="nav__user-link" role="menuitem">Login</a>
-                        <a href="pages/register.html" class="nav__user-link" role="menuitem">Register</a>
-                        <a href="pages/profile.html" class="nav__user-link" role="menuitem">Profile</a>
-                        <a href="pages/profile.html#orders" class="nav__user-link" role="menuitem">Orders</a>
-                    </div>
-                </div>
-                
-                <button class="nav__toggle" id="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-menu">
-                    <i class="ri-menu-line" aria-hidden="true"></i>
-                </button>
-            </div>
-        </nav>
-        
-        <!-- Search Overlay -->
-        <div class="search__overlay" id="search-overlay" role="dialog" aria-modal="true" aria-labelledby="search-title" aria-hidden="true">
-            <div class="search__container">
-                <h2 id="search-title" class="sr-only">Search Products</h2>
-                <form class="search__form" id="search-form" role="search">
-                    <label for="search-input" class="sr-only">Search for products, brands, categories</label>
-                    <input type="text" class="search__input" id="search-input" placeholder="Search for products, brands, categories..." aria-describedby="search-help">
-                    <div id="search-help" class="sr-only">Enter keywords to search for products</div>
-                    <button type="submit" class="search__btn" aria-label="Submit search">
-                        <i class="ri-search-line" aria-hidden="true"></i>
-                    </button>
-                </form>
-                <button class="search__close" id="search-close" aria-label="Close search">
-                    <i class="ri-close-line" aria-hidden="true"></i>
-                </button>
-            </div>
-            <div class="search__results" id="search-results" role="region" aria-label="Search results" aria-live="polite"></div>
-        </div>
-    </header>
+    <header class="store-header" id="header"></header>
 
     <!-- Main Content -->
     <main class="main" role="main">
@@ -394,66 +314,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="footer">
-        <div class="container">
-            <div class="footer__container">
-                <div class="footer__content">
-                    <div class="footer__section">
-                        <div class="footer__brand">
-                            <img src="assets/logo.svg" alt="Riya Collections" class="footer__logo">
-                            <h3 class="footer__title">Riya Collections</h3>
-                        </div>
-                        <p class="footer__description">
-                            Your trusted destination for premium cosmetics and beauty products. 
-                            Discover, shop, and enhance your natural beauty with our curated collection.
-                        </p>
-                        <div class="footer__social">
-                        </div>
-                    </div>
-                    
-                    <div class="footer__section">
-                        <h4 class="footer__section-title">Quick Links</h4>
-                        <ul class="footer__links">
-                            <li><a href="pages/products.html" class="footer__link">All Products</a></li>
-                            <li><a href="pages/products.html?category=1" class="footer__link">Face Makeup</a></li>
-                            <li><a href="pages/products.html?category=2" class="footer__link">Lip Care</a></li>
-                            <li><a href="pages/products.html?category=3" class="footer__link">Hair Care</a></li>
-                            <li><a href="pages/products.html?category=4" class="footer__link">Skin Care</a></li>
-                        </ul>
-                    </div>
-                    
-                    <div class="footer__section">
-                        <h4 class="footer__section-title">Customer Service</h4>
-                        <ul class="footer__links">
-                            <li><a href="pages/help.html#shipping" class="footer__link">Shipping Info</a></li>
-                            <li><a href="pages/help.html#faq" class="footer__link">FAQ</a></li>
-                        </ul>
-                    </div>
-                    
-                    <div class="footer__section">
-                        <h4 class="footer__section-title">Account</h4>
-                        <ul class="footer__links">
-                            <li><a href="pages/login.html" class="footer__link">Login</a></li>
-                            <li><a href="pages/register.html" class="footer__link">Register</a></li>
-                            <li><a href="pages/profile.html" class="footer__link">My Account</a></li>
-                            <li><a href="pages/profile.html#orders" class="footer__link">Order History</a></li>
-                            <li><a href="pages/wishlist.html" class="footer__link">Wishlist</a></li>
-                        </ul>
-                    </div>
-                </div>
-                
-                <div class="footer__bottom">
-                    <div class="footer__bottom-content">
-                        <p class="footer__copyright">
-                            &copy; 2024 Riya Collections. All rights reserved.
-                        </p>
-                        <div class="footer__legal">
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </footer>
+    <footer class="store-footer"></footer>
 
     <!-- Back to Top Button -->
     <button class="back-to-top" id="back-to-top" aria-label="Back to top">
@@ -465,15 +326,14 @@
         <div class="loading-spinner"></div>
     </div>
 
-    <!-- Remix Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
     
     <!-- Simple Home Script (No API dependency) -->
     <script src="assets/js/config.js"></script>
     <script src="assets/js/utils.js"></script>
     <script src="assets/js/api.js"></script>
     <script src="assets/js/components/notifications.js"></script>
-    <script src="assets/js/components/navigation.js"></script>
+    <script src="/assets/js/components/navigation.js"></script>
+    <script src="/assets/js/components/search.js"></script>
     <script src="assets/js/home.js"></script>
     <script src="assets/js/main.js"></script>
 </body>

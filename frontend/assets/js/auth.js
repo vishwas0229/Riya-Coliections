@@ -630,7 +630,7 @@ class AuthManager {
       try {
         const url = new URL(redirectUrl, window.location.origin);
         if (url.origin === window.location.origin) {
-          window.location.href = redirectUrl;
+          window.location.href = url.href;
           return;
         }
       } catch (e) {

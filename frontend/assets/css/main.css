@@ -1,5 +1,18 @@
-/*=============== GOOGLE FONTS ===============*/
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
+@import url('/assets/fonts/remixicon.css');
+
+@font-face {
+  font-family: Inter;
+  src: url('/assets/fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Playfair Display';
+  src: url('/assets/fonts/playfair.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+}
 
 /*=============== VARIABLES CSS ===============*/
 :root {

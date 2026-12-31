@@ -61,6 +61,26 @@ class AdminDashboard {
    * Bind event listeners
    */
   bindEvents() {
+    const menu = document.getElementById('adminSidebar');
+    const toggle = document.getElementById('admin-menu-toggle');
+    const setMenu = open => {
+      menu.classList.toggle('show', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) menu.querySelector('.active')?.focus();
+    };
+    toggle.addEventListener('click', () => setMenu(!menu.classList.contains('show')));
+    document.addEventListener('click', event => {
+      if (!toggle.contains(event.target) && (!menu.contains(event.target) || event.target.closest('a'))) {
+        setMenu(false);
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && menu.classList.contains('show')) {
+        setMenu(false);
+        toggle.focus();
+      }
+    });
+
     // Navigation links
     document.querySelectorAll('.admin-nav-link, .admin-card-action[data-section]').forEach(link => {
       link.addEventListener('click', (e) => this.handleNavigation(e));
