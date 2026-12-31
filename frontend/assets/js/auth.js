@@ -240,7 +240,7 @@ class AuthManager {
         email: true
       },
       phone: {
-        required: false,
+        required: true,
         phone: true
       },
       password: {

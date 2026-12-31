@@ -1,5 +1,5 @@
 /**
- * Main JavaScript file for Riya Collections
+ * Main JavaScript file for e-Com
  * Handles common functionality across all pages
  */
 
@@ -24,7 +24,7 @@ class RiyaCollections {
     
     // Log initialization in development
     if (window.IS_DEVELOPMENT) {
-      console.log('Riya Collections initialized');
+      console.log('e-Com initialized');
     }
   }
 

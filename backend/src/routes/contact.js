@@ -4,6 +4,8 @@ import { env } from '../db.js';
 import { check, email, field, ok } from '../http.js';
 import { enabled, transport } from '../services/mail.js';
 
+import { settings } from '../services/settings.js';
+
 const topics = new Map([
   ['order', 'Order & delivery'],
   ['product', 'Product question'],
@@ -36,14 +38,15 @@ routes.post('/contact', limit, async (req, res) => {
     'Please include 10 to 2000 characters in your message.', 422);
 
   // Visitor input can never set the delivery address or sender.
-  const inbox = env.SUPPORT_EMAIL || env.STORE_NOTIFY_EMAIL || env.SMTP_FROM;
+  const config = await settings();
+  const inbox = config.support_email || env.SUPPORT_EMAIL || env.STORE_NOTIFY_EMAIL || env.SMTP_FROM;
   check(enabled && inbox, 'Email support is temporarily unavailable. Try again later.', 503);
   try {
     await transport.sendMail({
       from: env.SMTP_FROM,
       to: inbox,
       replyTo: { address: replyTo },
-      subject: '[Riya Collections] ' + subject,
+      subject: '[' + config.store_name + '] ' + subject,
       text: [
         'Customer support request',
         'Name: ' + customer,

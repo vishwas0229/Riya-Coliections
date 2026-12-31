@@ -177,6 +177,18 @@ async function shop(browser) {
   assert.equal(writes, 0);
   await page.goto('/pages/products.html');
   await page.waitForSelector('.product-card');
+  for (const width of [320,390,768,1024,1280,1920]) {
+    await page.setViewportSize({width, height:800});
+    assert.ok(await page.locator('#products-sidebar').evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.scrollWidth <= el.clientWidth + 1 && ['min-price','max-price','price-range-max'].every(id => {
+        const input = document.getElementById(id).getBoundingClientRect();
+        return input.width > 65 && input.left >= box.left - 1 && input.right <= box.right + 1;
+      });
+    }), 'Clipped price inputs at ' + width);
+  }
+  console.log('Filter widths passed');
+  await page.setViewportSize({width:1280, height:850});
   await page.fill('#page-search-input', 'Serum');
   await page.waitForFunction(
     () =>
@@ -261,11 +273,19 @@ async function shop(browser) {
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.locator('#productsTableBody .action-btn--edit').first().click();
   await page.fill('#productPrice', '349');
+  await page.waitForSelector('#uploadDropzone:not([inert])');
+  await page.setInputFiles('#productImages', ['resources/images/hero-img-optimized.jpg','resources/images/hero-img-optimized.jpg']);
+  await page.locator('.photo-editor input').last().fill('Ingredient label');
+  await page.locator('.photo-editor [title="Make cover"]').last().click();
+  assert.equal(await page.locator('.photo-editor input').first().inputValue(),'Ingredient label');
   const [edit] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/admin/products/')),
     page.click('#saveProductBtn'),
   ]);
   assert.equal(edit.status(), 200);
+  const edited = (await edit.json()).data;
+  assert.equal(edited.images[0].alt_text,'Ingredient label');
+  assert.ok(edited.images.length >= 2);
   await page.waitForSelector('#productModalOverlay.show', { state: 'hidden' });
   for (const [section, content] of [
     ['customers','shopper@example.com'], ['analytics','Orders by date placed'],
@@ -274,6 +294,9 @@ async function shop(browser) {
     await page.click(`.admin-nav-link[data-section="${section}"]`);
     await page.locator(`#${section}Tools .tools-results`).getByText(content, {exact:false}).first().waitFor();
   }
+  await page.fill('#store-preferences [name=announcement]', 'New arrivals this week');
+  await Promise.all([page.waitForResponse(r=>r.request().method()==='PUT' && r.url().endsWith('/admin/settings')),
+    page.click('#store-preferences button')]);
   await page.locator('#settingsTools summary').first().click();
   await page.fill('#admin-profile input[name="first_name"]','Owner');
   await page.fill('#admin-profile input[name="last_name"]','');
@@ -300,6 +323,9 @@ async function shop(browser) {
   assert.equal(await page.locator('#orders-container button[onclick*="cancelOrder"]').count(),0);
   console.log('Browser admin processing and customer cancellation passed');
   assert.deepEqual(errors, []);
+  await page.goto('/');
+  await page.getByText('New arrivals this week', {exact:true}).waitFor();
+  assert.equal(await page.locator('.store-bar .store-brand').innerText(), 'e-Com');
   console.log('Browser shopping flow passed');
 }
 (async () => {

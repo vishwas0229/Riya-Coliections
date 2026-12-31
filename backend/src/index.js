@@ -4,6 +4,7 @@ import { paths, fonts } from './paths.js';
 import { env, one, pool } from './db.js';
 import { startMailer, enabled } from './services/mail.js';
 import { ok } from './http.js';
+import storefront from './routes/storefront.js';
 import contact from './routes/contact.js';
 import accounts from './routes/auth.js';
 import products from './routes/catalog.js';
@@ -68,6 +69,7 @@ for (const name of [
 for (const [name, file] of Object.entries(fonts)) {
   app.get('/assets/fonts/' + name, (req, res) => res.sendFile(file));
 }
+app.use(storefront);
 app.use(express.static(paths.frontend, { dotfiles: 'deny' }));
 app.use('/assets', express.static(paths.images, { dotfiles: 'deny', index: false }));
 app.use('/uploads', express.static(paths.uploads, { dotfiles: 'deny', index: false }));
@@ -101,7 +103,7 @@ app.use((err, req, res, next) => {
 await one('SELECT id,channel FROM store_outbox LIMIT 1');
 const timer = startMailer();
 const server = app.listen(port, env.HOST || '127.0.0.1', () =>
-  console.log('Riya Collections listening on port', port),
+  console.log('e-Com listening on port', port),
 );
 for (const signal of ['SIGINT', 'SIGTERM'])
   process.once(signal, () => {

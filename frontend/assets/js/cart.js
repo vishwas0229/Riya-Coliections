@@ -439,12 +439,12 @@ class CartPage {
     
     const discountAmount = 0;
 
-    // Calculate shipping (free shipping over ₹500)
-    const shippingCost = (subtotal - discountAmount) >= 500 ? 0 : 50;
+    // Calculate shipping
+    const shippingCost = deliveryCost(subtotal - discountAmount);
     
-    // Calculate tax (18% GST)
+    // Calculate tax
     const taxableAmount = subtotal - discountAmount;
-    const taxAmount = taxableAmount * 0.18;
+    const taxAmount = storeTax(taxableAmount);
     
     // Calculate total
     const total = subtotal - discountAmount + shippingCost + taxAmount;

@@ -291,8 +291,7 @@ const ValidationUtils = {
    * @returns {boolean} Is valid phone
    */
   phone(phone) {
-    const phoneRegex = /^[6-9]\d{9}$/;
-    return phoneRegex.test(phone.replace(/\D/g, ''));
+    return /^(?:\+?91|0)?[6-9]\d{9}$/.test(String(phone || '').replace(/[\s()-]/g, ''));
   },
 
   /**

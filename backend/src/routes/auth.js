@@ -5,7 +5,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env, required, one, query, transaction } from '../db.js';
 import { ok, check, field, email } from '../http.js';
-import { provider } from '../services/sms.js';
+import { settings } from '../services/settings.js';
+import { provider, mobile } from '../services/sms.js';
 import { send, enabled } from '../services/mail.js';
 
 const secret = required('JWT_SECRET');
@@ -71,6 +72,12 @@ const limit = rateLimit({
   limit: 30,
   message: { success: false, message: 'Try again later' },
 });
+function customerPhone(value) {
+  const phone = typeof value === 'string' && value.length <= 20 && mobile(value);
+  check(phone, 'Enter a valid Indian mobile number.', 422);
+  return phone;
+}
+
 async function issueVerification(user) {
   const key = token();
   await transaction(async (db) => {
@@ -86,7 +93,7 @@ async function issueVerification(user) {
       [user.id, digest(key)], db);
   });
   try {
-    await send(user.email, 'Verify your Riya Collections email',
+    await send(user.email, 'Verify your ' + (await settings()).store_name + ' email',
       'Confirm your email within 30 minutes. If you did not sign up, ignore this message.\n' +
       env.APP_URL + '/pages/verify-email.html#verify=' + key);
   } catch {
@@ -117,13 +124,15 @@ routes.post('/auth/verify-email', limit, async (req, res) => {
   ok(res);
 });
 routes.post('/auth/register', limit, async (req, res) => {
+  check((await settings()).registration_open, 'Registration is paused.', 403);
   const b = req.body;
+  const phone = customerPhone(b.phone);
   const address = email(b.email),
     hash = await bcrypt.hash(password(b.password), 12);
   const data = await transaction(async (db) => {
     const result = await query(
       'INSERT INTO users(first_name,last_name,email,phone,password_hash) VALUES (?,?,?,?,?)',
-      [field(b.first_name), field(b.last_name, 100, true) ?? '', address, field(b.phone, 20, true), hash],
+      [field(b.first_name), field(b.last_name, 100, true) ?? '', address, phone, hash],
       db,
     );
     return session(await publicUser(result.insertId, db), db);
@@ -183,10 +192,58 @@ routes.put('/auth/profile', auth, async (req, res) => {
   await query('UPDATE users SET first_name=?,last_name=?,phone=? WHERE id=?', [
     field(b.first_name),
     field(b.last_name, 100, true) ?? '',
-    field(b.phone, 20, true),
+    req.user.role === 'admin' ? field(b.phone, 20, true) : customerPhone(b.phone),
     req.user.id,
   ]);
   ok(res, { user: await publicUser(req.user.id) });
+});
+// Keep the old login until the owner proves access to the new mailbox.
+routes.post('/auth/change-email', auth, limit, async (req, res) => {
+  check(enabled, 'Email delivery is unavailable.', 503);
+  const address = email(req.body.email);
+  const key = token();
+  const id = req.user.id;
+  const { password_hash } = await one('SELECT password_hash FROM users WHERE id=?', [id]);
+  check(typeof req.body.current_password === 'string' &&
+    await bcrypt.compare(req.body.current_password, password_hash.replace(/^\$2y\$/, '$2b$')), 'Incorrect password.', 403);
+  await transaction(async db => {
+    const account = await one('SELECT email,password_hash FROM users WHERE id=? AND is_active=1 FOR UPDATE', [id], db);
+    check(account?.password_hash === password_hash && account.email === req.user.email, 'Sign in again.', 409);
+    check(!await one('SELECT id FROM users WHERE email=?', [address], db), 'Use a different email address.', 409);
+    const recent = await one('SELECT user_id FROM pending_email_changes WHERE user_id=? AND created_at>NOW()-INTERVAL 60 SECOND', [id], db);
+    check(!recent, 'Wait a minute before requesting another link.', 429);
+    await query('DELETE FROM pending_email_changes WHERE user_id=?', [id], db);
+    await query('INSERT INTO pending_email_changes(user_id,new_email,token_digest,expires_at) VALUES (?,?,?,NOW()+INTERVAL 30 MINUTE)',
+      [id, address, digest(key)], db);
+  });
+  try {
+    await send(address, 'Confirm your new ' + (await settings()).store_name + ' email',
+      'Only confirm if you requested this email change. This link expires in 30 minutes.\n' +
+      env.APP_URL + '/pages/verify-email.html#change=' + key);
+  } catch {
+    await query('DELETE FROM pending_email_changes WHERE user_id=? AND token_digest=?', [id, digest(key)]);
+    check(false, 'Could not send the confirmation link. Your sign-in email is unchanged.', 503);
+  }
+  ok(res, null, 202);
+});
+routes.post('/auth/confirm-email', limit, async (req, res) => {
+  const hash = digest(field(req.body.token));
+  const invalid = 'This link is invalid or expired. Request a new one in My Profile.';
+  const pending = await one('SELECT user_id FROM pending_email_changes WHERE token_digest=?', [hash]);
+  check(pending, invalid);
+  const id = pending.user_id;
+  await transaction(async db => {
+    check(await one('SELECT id FROM users WHERE id=? AND is_active=1 FOR UPDATE', [id], db), invalid);
+    const change = await one('SELECT new_email FROM pending_email_changes WHERE user_id=? AND token_digest=? AND expires_at>NOW() FOR UPDATE',
+      [id, hash], db);
+    check(change, invalid);
+    await query('UPDATE users SET email=?,email_verified_at=NOW() WHERE id=?', [change.new_email, id], db);
+    await query('DELETE FROM pending_email_changes WHERE user_id=?', [id], db);
+    await query('DELETE FROM email_verifications WHERE user_id=?', [id], db);
+    await query('DELETE FROM password_resets WHERE user_id=?', [id], db);
+    await query('DELETE FROM store_sessions WHERE user_id=?', [id], db);
+  });
+  ok(res, { user_id: id });
 });
 routes.post('/auth/change-password', auth, limit, async (req, res) => {
   const row = await one('SELECT password_hash FROM users WHERE id=?', [req.user.id]);
@@ -202,6 +259,7 @@ async function changePassword(id, hash) {
   await transaction(async (db) => {
     await query('UPDATE users SET password_hash=? WHERE id=?', [hash, id], db);
     await query('DELETE FROM store_sessions WHERE user_id=?', [id], db);
+    await query('DELETE FROM pending_email_changes WHERE user_id=?', [id], db);
     await query('DELETE FROM password_resets WHERE user_id=?', [id], db);
   });
 }
@@ -211,14 +269,15 @@ routes.post('/auth/forgot-password', limit, async (req, res) => {
   const user = await one('SELECT id FROM users WHERE email=? AND is_active=1', [address]);
   if (user) {
     const key = token();
-    await query(
-      'INSERT INTO password_resets(user_id,token,expires_at) VALUES (?,?,NOW()+INTERVAL 30 MINUTE)',
-      [user.id, digest(key)],
+    const inserted = await query(
+      'INSERT INTO password_resets(user_id,token,expires_at) SELECT id,?,NOW()+INTERVAL 30 MINUTE FROM users WHERE id=? AND email=? AND is_active=1',
+      [digest(key), user.id, address],
     );
+    if (!inserted.affectedRows) return ok(res, null, 202);
     // Send directly so the reset secret is never stored in plaintext in the outbox.
     void send(
       address,
-      'Reset your Riya Collections password',
+      'Reset your ' + (await settings()).store_name + ' password',
       'Use this link within 30 minutes. Ignore this email if you did not request it.\n' +
         env.APP_URL +
         '/pages/forgot-password.html#reset=' +
@@ -245,6 +304,7 @@ routes.post('/auth/reset-password', limit, async (req, res) => {
     check(result.affectedRows === 1, 'Invalid or expired reset link');
     await query('UPDATE users SET password_hash=? WHERE id=?', [hash, row.user_id], db);
     await query('DELETE FROM store_sessions WHERE user_id=?', [row.user_id], db);
+    await query('DELETE FROM pending_email_changes WHERE user_id=?', [row.user_id], db);
     await query('DELETE FROM password_resets WHERE user_id=?', [row.user_id], db);
   });
   ok(res);

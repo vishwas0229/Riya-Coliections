@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Checkout - Riya Collections</title>
+    <title>Checkout - e-Com</title>
     <meta name="description" content="Complete your purchase securely with cash on delivery. Fast checkout process for your cosmetic products.">
     
     <!-- Favicon -->
@@ -56,6 +56,9 @@
         <!-- Checkout Content -->
         <section class="checkout-section">
             <div class="container">
+                <div id="checkout-blocked" hidden class="account-notice" role="status">
+                    <p></p><a class="btn btn--outline" href="/pages/profile.html#profile">My Profile</a>
+                </div>
                 <div id="verification-warning" hidden class="account-notice" role="status">
                     <strong>Verify your email to place an order</strong>
                     <p>Check your inbox, then reload this page. Your cart is saved.</p>
@@ -471,7 +474,7 @@
                                         </div>
                                         <div class="security-badge">
                                             <i class="ri-truck-line"></i>
-                                            <span>Free Shipping on ₹500+</span>
+                                            <span data-delivery>Free Shipping on ₹500+</span>
                                         </div>
                                         <div class="security-badge">
                                             <i class="ri-refresh-line"></i>

@@ -160,6 +160,10 @@
 
 /*=============== FILTER GROUPS ===============*/
 .filter-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -168,6 +172,7 @@
 }
 
 .filter-title {
+  width:100%;
   font-size: var(--normal-font-size);
   font-weight: var(--font-semi-bold);
   color: var(--text-color);
@@ -268,10 +273,15 @@
 
 .price-inputs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
   gap: 0.75rem;
 }
 
+.price-input-group, .price-input, .filter-search-input, .price-range-slider {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
 .price-input-group {
   display: flex;
   flex-direction: column;
@@ -285,7 +295,7 @@
 }
 
 .price-input {
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.45rem;
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
   font-size: var(--small-font-size);
@@ -298,6 +308,7 @@
 }
 
 .price-range-slider {
+  margin-block: .5rem;
   position: relative;
   height: 20px;
 }
@@ -1061,8 +1072,9 @@
     position: fixed;
     top: 0;
     left: -100%;
-    width: 320px;
+    width: min(100%, 340px);
     height: 100vh;
+    height: 100dvh;
     z-index: var(--z-modal);
     transition: left var(--transition-normal);
     max-height: none;

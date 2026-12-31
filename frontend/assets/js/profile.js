@@ -78,6 +78,7 @@ class ProfileManager {
       if (response.success) {
         this.currentUser = response.data.user;
         this.showVerification(response.data);
+        document.getElementById('mobile-warning').hidden = this.currentUser.role === 'admin' || ValidationUtils.phone(this.currentUser.phone);
         CONFIG_UTILS.setStorageItem(APP_CONFIG.STORAGE_KEYS.USER_DATA, this.currentUser);
       }
     } catch (error) {
@@ -133,6 +134,38 @@ class ProfileManager {
         this.switchTab(tabName);
       });
     });
+
+    const change = document.getElementById('change-email');
+    document.getElementById('mobile-warning').querySelector('a').onclick = () => this.switchTab('profile');
+    document.getElementById('email-edit-link').onclick = e => {
+      e.preventDefault();
+      change.hidden = false;
+      change.elements.email.focus();
+    };
+    change.querySelector('[type=button]').onclick = () => {
+      change.reset();
+      change.hidden = true;
+      change.querySelector('[role=status]').textContent = '';
+    };
+    change.onsubmit = async event => {
+      event.preventDefault();
+      const send = change.querySelector('button');
+      const status = change.querySelector('[role=status]');
+      if (send.disabled) return;
+      send.disabled = true;
+      status.textContent = 'Sending…';
+      try {
+        const fields = Object.fromEntries(new FormData(change));
+        await api.post('/auth/change-email', fields);
+        change.reset();
+        status.textContent = 'Check ' + fields.email + ' for a link. It expires in 30 minutes.';
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        change.elements.current_password.value = '';
+        send.disabled = false;
+      }
+    };
 
     // Profile form
     const profileForm = DOMUtils.getId('profile-form');
@@ -828,6 +861,8 @@ class ProfileManager {
       if (response.success) {
         this.currentUser = response.data.user;
         this.updateUserDisplay();
+        document.getElementById('mobile-warning').hidden = true;
+        document.getElementById('profile-phone').value = this.currentUser.phone;
         this.showSuccess('Profile updated successfully!');
       }
 
@@ -1058,9 +1093,9 @@ class ProfileManager {
       </div>
 
       <div class="form-group">
-        <label for="address-phone" class="form-label">Phone Number</label>
+        <label for="address-phone" class="form-label">Mobile number *</label>
         <input type="tel" id="address-phone" name="phone" 
-               class="form-input" value="${address?.phone || ''}" 
+               class="form-input" value="${address?.phone || this.currentUser.phone || ''}" required maxlength="20"
                placeholder="+91 98765 43210">
       </div>
 

@@ -85,11 +85,18 @@ async function waitUntil(fn) {
 const account = {
   first_name: 'Demo',
   email: 'buyer@example.com',
+  phone: '9876543210',
   password: process.env.STORE_TEST_PASSWORD,
 };
+await api('POST','/auth/register',{...account, phone:''},422);
+await api('POST','/auth/register',{...account, phone:'1234567890'},422);
 const user = await api('POST', '/auth/register', account, 201);
+assert.equal(user.user.phone,'+919876543210');
 token = (await api('POST', '/auth/login', account)).tokens.access_token;
 await api('GET', '/auth/profile');
+await api('PUT','/auth/profile',{first_name:'Demo',phone:''},422);
+assert.equal((await api('PUT','/auth/profile',{first_name:'Demo',phone:'91234 56789'})).user.phone, '+919123456789');
+await api('PUT','/admin/settings',{store_name:'Other'},403);
 await api('GET', '/admin/orders', undefined, 403);
 await api('GET','/admin/customers', undefined,403);
 await api('PUT','/admin/inventory/1',{stock:1,previous:5},403);
@@ -114,6 +121,7 @@ const address = {
   type: 'home',
   isDefault: true,
 };
+await api('POST','/addresses',{...address,phone:'invalid'},422);
 const saved = (await api('POST', '/addresses', address, 201)).address;
 assert.equal((await api('GET', '/addresses')).addresses[0].id, saved.id);
 const extra = (await api('POST', '/addresses', { ...address, isDefault: false }, 201)).address;
@@ -186,6 +194,19 @@ await api('GET','/admin/analytics?days=7');
 await api('PUT','/admin/inventory/1',{stock:5,previous:2},409);
 await api('PUT','/admin/inventory/1',{stock:4,previous:3});
 await api('PUT','/admin/inventory/1',{stock:3,previous:4});
+await api('PUT','/admin/settings',{tax_rate:-1},422);
+await api('PUT','/admin/settings',{store_name:'Test shop',delivery_fee:21.5,tax_rate:5,support_email:'private@example.test',
+  announcement:'Test announcement',checkout_open:false,reviews_open:false,registration_open:false});
+const html = await (await fetch(origin + '/')).text();
+assert.match(html, /Test shop/);
+assert.match(html, /Test announcement/);
+assert.ok(!html.includes('private@example.test'));
+await api('POST','/orders',{...orderInput,checkout_key:randomUUID()},403);
+await api('POST','/products/1/reviews',{rating:5,comment:'Paused'},403);
+await api('POST','/auth/register',{...account,email:'paused@example.test'},403);
+await api('PUT','/admin/settings',{store_name:'e-Com',delivery_fee:50,tax_rate:18,support_email:'',
+  announcement:'',checkout_open:true,reviews_open:true,registration_open:true});
+console.log('Admin storefront controls and private inbox isolation passed');
 await api('PUT','/admin/settings',{limit:2});
 assert.equal((await api('GET','/admin/settings')).low_stock_limit,2);
 await api('PUT', '/payments/cod/confirm/1', {}, 400);
@@ -231,6 +252,33 @@ assert.ok(image.image_url.startsWith('/uploads/products/'));
 assert.ok(readFileSync('resources' + image.image_url).length > 0);
 assert.equal((await fetch(origin + image.image_url)).headers.get('content-type'), 'image/jpeg');
 await api('GET', '/products/' + draft.id + '/images', undefined, 404);
+async function savePhotos(original, items, uploads, expected = 200) {
+  const body = new FormData();
+  body.append('product',JSON.stringify({price:330}));
+  body.append('gallery',JSON.stringify({
+    original:original.map(row=>[row.id,row.alt_text,row.is_primary,row.sort_order]),items,
+  }));
+  for (let i=0; i<uploads; i++) body.append('images',new Blob([readFileSync('resources/images/hero-img-optimized.jpg')]),'test.jpg');
+  const response = await fetch(origin+'/api/admin/products/'+draft.id, {
+    method:'PUT',headers:{Authorization:'Bearer '+token},body,
+  });
+  const result = await response.json();
+  assert.equal(response.status, expected, result.message);
+  return result.data?.images;
+}
+const gallery = await savePhotos([image],[{caption:'Front'},{id:image.id,caption:'Ingredients'},{caption:'Directions'}],2);
+assert.equal(gallery.length,3);
+assert.equal(gallery[0].is_primary,1);
+await savePhotos([image],[],0,409);
+const changed = await savePhotos(gallery,[{id:image.id,caption:'Size'},{id:gallery[0].id,caption:'Front'}],0);
+assert.equal(changed.length,2);
+assert.equal(changed[0].id,image.id);
+assert.equal(changed[0].alt_text,'Size');
+assert.equal(changed[0].is_primary,1);
+assert.equal(changed[1].is_primary,0);
+await savePhotos(changed,[{id:999999}],0,422);
+assert.equal((await api('GET','/admin/products/'+draft.id+'/images')).images.length,2);
+console.log('Multi-photo save, captions, cover change, removal and stale editor checks passed');
 assert.equal((await api('GET', '/products?sort=price_desc&category_id=1'))[0].name, 'Face wash');
 await api('PUT','/admin/products/1',{previous_stock:99,stock_quantity:9},409);
 await api('PUT', '/admin/products/1', { price: 290, ingredients:'Test ingredients', usage_instructions:'Test usage' });
@@ -305,3 +353,18 @@ await api('POST', '/auth/reset-password', {
   token: restore.body.match(/#reset=([a-f0-9]{64})/)[1],
   password: account.password,
 });
+
+token = (await api('POST','/auth/login',{email:other.user.email,password:account.password})).tokens.access_token;
+const changeEmail = {email:'updated@example.test',current_password:account.password};
+await api('POST','/auth/change-email',{...changeEmail,current_password:'incorrect'},403);
+await api('POST','/auth/change-email',{...changeEmail,email:account.email},409);
+await api('POST','/auth/change-email',changeEmail,202);
+assert.equal((await api('GET','/auth/profile')).user.email, other.user.email);
+const confirmation = readMail().find(mail=>mail.to === changeEmail.email && mail.body.includes('#change='));
+const changeKey = {token:confirmation.body.match(/#change=([a-f0-9]{64})/)[1]};
+await api('POST','/auth/confirm-email',changeKey);
+await api('POST','/auth/confirm-email',changeKey,400);
+await api('GET','/auth/profile',undefined,401);
+const updated = await api('POST','/auth/login',{email:changeEmail.email,password:account.password});
+assert.ok(updated.user.email_verified_at);
+console.log('Mandatory mobile, email confirmation, one-time links and session revocation passed');

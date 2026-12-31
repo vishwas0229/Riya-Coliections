@@ -1,4 +1,5 @@
 import { sendSms, smsEnabled, provider } from './sms.js';
+import { settings } from './settings.js';
 import nodemailer from 'nodemailer';
 import { env, required, query, one, transaction } from '../db.js';
 
@@ -35,7 +36,8 @@ export function send(to, subject, text, event) {
 export async function notify(db, order, event, items = []) {
   const customer = await one('SELECT email FROM users WHERE id=?', [order.user_id], db);
   if (!customer) return;
-  const title = `Riya Collections · Order ${order.order_number} · ${event}`;
+  const config = await settings(db);
+  const title = `${config.store_name} · Order ${order.order_number} · ${event}`;
   const lines = items.map((i) => `${i.quantity} × ${i.product_name} — ₹${Number(i.total_price).toFixed(2)}`);
   const paid = order.payment_status === 'paid';
   const text = [
@@ -53,7 +55,7 @@ export async function notify(db, order, event, items = []) {
   if (order.status === event) {
     const subscription = await one('SELECT phone FROM order_sms WHERE order_id=?', [order.id], db);
     if (subscription) {
-      const body = `Riya Collections: Order ${order.order_number} is ${event}.${event === 'cancelled' ? ' No payment due.' : ''}`;
+      const body = `${config.store_name}: Order ${order.order_number} is ${event}.${event === 'cancelled' ? ' No payment due.' : ''}`;
       await query(
         "INSERT INTO store_outbox(channel,order_id,event_key,recipient,subject,body) VALUES ('sms',?,?,?,?,?)",
         [order.id, `${order.id}-${event}-sms`, subscription.phone, title, body], db,
@@ -61,7 +63,8 @@ export async function notify(db, order, event, items = []) {
     }
   }
   const recipients = new Set([customer.email]);
-  if (env.STORE_NOTIFY_EMAIL) recipients.add(env.STORE_NOTIFY_EMAIL);
+  const owner = config.order_email || env.STORE_NOTIFY_EMAIL;
+  if (owner) recipients.add(owner);
   let n = 0;
   for (const to of recipients) {
     await query(

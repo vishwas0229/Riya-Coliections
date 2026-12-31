@@ -1,0 +1,10 @@
+ALTER TABLE store_settings ADD COLUMN preferences JSON NULL;
+
+CREATE TABLE IF NOT EXISTS pending_email_changes (
+  user_id INT PRIMARY KEY,
+  new_email VARCHAR(254) NOT NULL,
+  token_digest CHAR(64) NOT NULL UNIQUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  expires_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

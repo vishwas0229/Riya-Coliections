@@ -100,10 +100,18 @@ class AdminProductManager {
 
     if (dropzone && fileInput) {
       // Click to upload
-      dropzone.addEventListener('click', () => fileInput.click());
+      dropzone.addEventListener('click', event => {
+        if (event.target !== fileInput) fileInput.click();
+      });
+      dropzone.addEventListener('keydown', event => {
+        if (['Enter', ' '].includes(event.key)) { event.preventDefault(); fileInput.click(); }
+      });
 
       // File input change
-      fileInput.addEventListener('change', (e) => this.handleFileSelect(e.target.files));
+      fileInput.addEventListener('change', () => {
+        this.handleFileSelect(fileInput.files);
+        fileInput.value = '';
+      });
 
       // Drag and drop
       dropzone.addEventListener('dragover', (e) => {
@@ -470,7 +478,8 @@ class AdminProductManager {
    */
   showProductModal(product = null) {
     this.editingProduct = product;
-    this.uploadedImages = [];
+    this.resetGallery();
+    this.setFormLoading(Boolean(product));
     
     const modal = document.getElementById('productModalOverlay');
     const title = document.getElementById('productModalTitle');
@@ -501,18 +510,29 @@ class AdminProductManager {
    * Hide product modal
    */
   hideProductModal() {
+    if (this.saving) return;
     const modal = document.getElementById('productModalOverlay');
     if (modal) {
       modal.classList.remove('show');
       this.editingProduct = null;
-      this.uploadedImages = [];
+      this.resetGallery();
     }
   }
 
   /**
    * Populate product form for editing
    */
+  resetGallery() {
+    for (const item of this.uploadedImages) if (item.file) URL.revokeObjectURL(item.url);
+    this.uploadedImages = [];
+    this.originalImages = [];
+    this.galleryReady = !this.editingProduct;
+    this.galleryRevision = (this.galleryRevision || 0) + 1;
+    document.getElementById('uploadDropzone').inert = !this.galleryReady;
+  }
+
   async populateProductForm(product) {
+    const revision = this.galleryRevision;
     // Basic fields
     document.getElementById('productName').value = product.name || '';
     document.getElementById('productBrand').value = product.brand || '';
@@ -534,21 +554,21 @@ class AdminProductManager {
         }
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success && data.data.images) {
-          this.uploadedImages = data.data.images.map(img => ({
-            id: img.id,
-            url: img.image_url || img.url,
-            altText: img.alt_text || img.altText,
-            isPrimary: Boolean(img.is_primary ?? img.isPrimary),
-            existing: true
-          }));
-          this.updateUploadedImagesDisplay();
-        }
-      }
-    } catch (error) {
-      console.error('Error loading product images:', error);
+      const data = await response.json();
+      if (revision !== this.galleryRevision) return;
+      if (!response.ok || !Array.isArray(data.data?.images)) throw new Error('Could not load images.');
+      this.originalImages = data.data.images.map(img => [img.id, img.alt_text, img.is_primary, img.sort_order]);
+      this.uploadedImages = data.data.images.map(img => ({
+        id: img.id, url: img.image_url, altText: img.alt_text || '', existing: true,
+      }));
+      this.galleryReady = true;
+      this.setFormLoading(false);
+      document.getElementById('uploadDropzone').inert = false;
+      this.updateUploadedImagesDisplay();
+    } catch {
+      if (revision !== this.galleryRevision) return;
+      this.hideProductModal();
+      NotificationManager.show('Could not load product photos. Reopen the product to try again.', 'error');
     }
   }
 
@@ -558,14 +578,14 @@ class AdminProductManager {
   async handleProductSubmit(e) {
     e.preventDefault();
     
-    if (!this.validateProductForm()) {
+    if (!this.galleryReady || this.saving || !this.validateProductForm()) {
       return;
     }
 
     const formData = new FormData(e.target);
     const productData = Object.fromEntries(formData.entries());
     
-    delete productData.images; // File bytes are sent separately as multipart data.
+    delete productData.images;
     // Convert checkbox value
     productData.is_active = document.getElementById('productActive').checked;
     
@@ -575,28 +595,31 @@ class AdminProductManager {
     productData.category_id = productData.category_id ? parseInt(productData.category_id) : null;
 
     try {
+      this.saving = true;
       this.setFormLoading(true);
       
-      let response;
-      if (this.editingProduct) {
-        productData.previous_stock = this.editingProduct.stockQuantity;
-        response = await this.updateProduct(this.editingProduct.id, productData);
-      } else {
-        // Create new product
-        response = await this.createProduct(productData);
-      }
-
+      const id = this.editingProduct?.id;
+      if (id) productData.previous_stock = this.editingProduct.stockQuantity;
+      const payload = new FormData();
+      payload.append('product', JSON.stringify(productData));
+      payload.append('gallery', JSON.stringify({
+        original: this.originalImages,
+        items: this.uploadedImages.map(item => ({id:item.id, caption:item.altText})),
+      }));
+      for (const item of this.uploadedImages) if (item.file) payload.append('images', item.file);
+      const result = await fetch(API_CONFIG.BASE_URL + '/admin/products' + (id ? '/' + id : ''), {
+        method: id ? 'PUT' : 'POST',
+        headers: {Authorization:'Bearer ' + localStorage.getItem('admin_auth_token')},
+        body: payload,
+      });
+      const response = await result.json();
       if (response.success) {
-        // Handle image uploads if any
-        if (this.uploadedImages.some(img => !img.existing)) {
-          await this.uploadProductImages(response.data.id);
-        }
-
         NotificationManager.show(
           this.editingProduct ? 'Product updated successfully' : 'Product created successfully',
           'success'
         );
         
+        this.saving = false;
         this.hideProductModal();
         this.loadProducts();
       } else {
@@ -607,91 +630,16 @@ class AdminProductManager {
       console.error('Product save error:', error);
       NotificationManager.show(error.message || 'Failed to save product', 'error');
     } finally {
+      this.saving = false;
       this.setFormLoading(false);
     }
-  }
-
-  /**
-   * Create new product
-   */
-  async createProduct(productData) {
-    const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(productData)
-    });
-
-    return await response.json();
-  }
-
-  /**
-   * Update existing product
-   */
-  async updateProduct(productId, productData) {
-    const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}`, {
-      method: 'PUT',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(productData)
-    });
-
-    return await response.json();
-  }
-
-  /**
-   * Upload product images
-   */
-  async uploadProductImages(productId) {
-    const newImages = this.uploadedImages.filter(img => !img.existing);
-    
-    if (newImages.length === 0) return;
-
-    const formData = new FormData();
-    
-    // Add image files
-    newImages.forEach((img, index) => {
-      if (img.file) {
-        formData.append('images[]', img.file);
-        if (img.altText) {
-          formData.append('alt_text', img.altText);
-        }
-      }
-    });
-
-    // Set primary image
-    const primaryImage = this.uploadedImages.find(img => img.isPrimary);
-    if (primaryImage && !primaryImage.existing) {
-      formData.append('primary_index', String(newImages.indexOf(primaryImage)));
-    }
-
-    const token = localStorage.getItem('admin_auth_token');
-    const response = await fetch(`${API_CONFIG.BASE_URL}/admin/products/${productId}/images`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`
-      },
-      body: formData
-    });
-
-    const result = await response.json();
-    if (!result.success) {
-      throw new Error(result.message || 'Failed to upload images');
-    }
-
-    return result;
   }
 
   /**
    * Handle file selection
    */
   handleFileSelect(files) {
+    if (!this.galleryReady || this.saving) return;
     const maxFiles = 10;
     const maxSize = 5 * 1024 * 1024; // 5MB
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
@@ -705,13 +653,13 @@ class AdminProductManager {
 
       // Check file type
       if (!allowedTypes.includes(file.type)) {
-        NotificationManager.show(`Invalid file type: ${file.name}`, 'error');
+        NotificationManager.show('Choose JPG, PNG or WebP images.', 'error');
         return;
       }
 
       // Check file size
       if (file.size > maxSize) {
-        NotificationManager.show(`File too large: ${file.name}`, 'error');
+        NotificationManager.show('Photos must be 5 MB or smaller.', 'error');
         return;
       }
 
@@ -720,7 +668,6 @@ class AdminProductManager {
         file,
         url: URL.createObjectURL(file),
         altText: '',
-        isPrimary: this.uploadedImages.length === 0, // First image is primary by default
         existing: false
       };
 
@@ -740,56 +687,41 @@ class AdminProductManager {
     container.innerHTML = '';
 
     this.uploadedImages.forEach((image, index) => {
-      const imageEl = document.createElement('div');
-      imageEl.className = 'uploaded-image';
-      imageEl.innerHTML = `
-        <img src="${image.url}" alt="${image.altText || 'Product image'}">
-        ${image.isPrimary ? '<div class="primary-badge">Primary</div>' : ''}
-        <div class="image-overlay">
-          <button type="button" class="image-action image-action--view" onclick="adminProductManager.showImagePreview('${image.url}')" title="Preview">
-            <i class="ri-eye-line"></i>
-          </button>
-          <button type="button" class="image-action image-action--primary" onclick="adminProductManager.setPrimaryImage(${index})" title="Set as Primary">
-            <i class="ri-star-line"></i>
-          </button>
-          <button type="button" class="image-action image-action--danger" onclick="adminProductManager.removeImage(${index})" title="Remove">
-            <i class="ri-delete-bin-line"></i>
-          </button>
-        </div>
-      `;
-      container.appendChild(imageEl);
+      const card = document.createElement('article');
+      card.className = 'photo-editor';
+      card.innerHTML = `<img alt=""><strong>${index === 0 ? 'Cover' : 'Photo ' + (index + 1)}</strong>
+        <input maxlength="255" placeholder="e.g. Ingredients" aria-label="Caption for photo ${index + 1}">
+        <div class="photo-actions"></div>`;
+      card.querySelector('img').src = image.url;
+      const input = card.querySelector('input');
+      input.value = image.altText;
+      input.oninput = () => { image.altText = input.value; };
+      const control = (title, icon, handler, disabled = false) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = title;
+        btn.setAttribute('aria-label', title + ' · photo ' + (index + 1));
+        btn.disabled = disabled;
+        btn.innerHTML = `<i aria-hidden="true" class="ri-${icon}-line"></i>`;
+        btn.onclick = handler;
+        card.querySelector('.photo-actions').append(btn);
+      };
+      const move = to => {
+        this.uploadedImages.splice(index, 1);
+        this.uploadedImages.splice(to, 0, image);
+        this.updateUploadedImagesDisplay();
+      };
+      control('Preview', 'eye', () => this.showImagePreview(image.url));
+      control('Make cover', 'star', () => move(0), index === 0);
+      control('Move earlier', 'arrow-left', () => move(index - 1), index === 0);
+      control('Move later', 'arrow-right', () => move(index + 1), index === this.uploadedImages.length - 1);
+      control('Remove', 'delete-bin', () => {
+        if (image.file) URL.revokeObjectURL(image.url);
+        this.uploadedImages.splice(index, 1);
+        this.updateUploadedImagesDisplay();
+      });
+      container.append(card);
     });
-  }
-
-  /**
-   * Set primary image
-   */
-  setPrimaryImage(index) {
-    this.uploadedImages.forEach((img, i) => {
-      img.isPrimary = i === index;
-    });
-    this.updateUploadedImagesDisplay();
-  }
-
-  /**
-   * Remove image
-   */
-  removeImage(index) {
-    const image = this.uploadedImages[index];
-    
-    // Revoke object URL if it's a new file
-    if (!image.existing && image.url.startsWith('blob:')) {
-      URL.revokeObjectURL(image.url);
-    }
-    
-    this.uploadedImages.splice(index, 1);
-    
-    // Set new primary if removed image was primary
-    if (image.isPrimary && this.uploadedImages.length > 0) {
-      this.uploadedImages[0].isPrimary = true;
-    }
-    
-    this.updateUploadedImagesDisplay();
   }
 
   /**

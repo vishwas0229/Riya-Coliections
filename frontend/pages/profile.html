@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Account - Riya Collections</title>
-    <meta name="description" content="Manage your Riya Collections account, view order history, update profile information, and manage addresses.">
+    <title>My Account - e-Com</title>
+    <meta name="description" content="Manage your e-Com account, view order history, update profile information, and manage addresses.">
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
@@ -49,6 +49,9 @@
         <!-- Profile Dashboard -->
         <section class="profile-dashboard">
             <div class="container">
+                <div id="mobile-warning" class="account-notice" hidden>
+                    Add a mobile number in <a href="#profile">My Profile</a> before checkout.
+                </div>
                 <div id="email-status" class="account-notice" hidden>
                     <span role="status"></span>
                     <button type="button" class="btn btn--outline" hidden>Resend verification email</button>
@@ -291,26 +294,24 @@
                                         <div class="form-group">
                                             <label for="profile-email" class="form-label">
                                                 Email Address
-                                                <span class="form-note">(Cannot be changed)</span>
+                                                <a href="#change-email" id="email-edit-link">Change email</a>
                                             </label>
                                             <input type="email" 
                                                    id="profile-email" 
                                                    name="email" 
                                                    class="form-input" 
-                                                   readonly
-                                                   disabled>
+                                                   readonly>
                                         </div>
 
                                         <div class="form-group">
                                             <label for="profile-phone" class="form-label">
-                                                Phone Number
-                                                <span class="optional">(Optional)</span>
+                                                Mobile number *
                                             </label>
                                             <input type="tel" 
                                                    id="profile-phone" 
                                                    name="phone" 
                                                    class="form-input" 
-                                                   placeholder="+91 98765 43210">
+                                                   placeholder="+91 98765 43210" required maxlength="20" autocomplete="tel">
                                             <div class="form-error" id="profile-phone-error"></div>
                                         </div>
                                     </div>
@@ -326,6 +327,19 @@
                                             </div>
                                         </button>
                                     </div>
+                                </form>
+                                <form id="change-email" class="account-notice" hidden>
+                                    <h3>Change your sign-in email</h3>
+                                    <p>Keep using your current email until you confirm the new one. Confirmation signs you out on all devices.</p>
+                                    <label>New email address
+                                        <input name="email" class="form-input" type="email" autocomplete="email" maxlength="254" required>
+                                    </label>
+                                    <label>Current password
+                                        <input name="current_password" class="form-input" type="password" autocomplete="current-password" required>
+                                    </label>
+                                    <button class="btn btn--primary">Send confirmation link</button>
+                                    <button class="btn btn--outline" type="button">Cancel</button>
+                                    <p role="status"></p>
                                 </form>
                             </div>
                         </div>

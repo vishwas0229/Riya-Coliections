@@ -1,5 +1,5 @@
 /**
- * Product Detail Page functionality for Riya Collections
+ * Product Detail Page functionality for e-Com
  * Handles product display, image gallery, add-to-cart, and related products
  */
 
@@ -103,21 +103,30 @@ class ProductDetailPage {
       });
     }
 
-    // Image zoom
-    const zoomBtn = DOMUtils.getId('zoom-btn');
-    const mainImageContainer = DOMUtils.getElement('.main-image-container');
-    
-    if (zoomBtn) {
-      DOMUtils.addEventListener(zoomBtn, 'click', () => {
-        this.openImageZoom();
-      });
+    const main = document.querySelector('.main-image-container');
+    const large = document.getElementById('zoom-modal-image');
+    let swiped = false;
+    for (const target of [main, large]) {
+      let start;
+      target.addEventListener('touchstart', event => {
+        start = event.touches.length === 1 ? event.touches[0] : null;
+        swiped = false;
+      }, {passive:true});
+      target.addEventListener('touchend', event => {
+        if (!start || !event.changedTouches.length) return;
+        const end = event.changedTouches[0];
+        const dx = end.clientX - start.clientX;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(end.clientY - start.clientY)) {
+          swiped = true;
+          dx < 0 ? this.nextImage() : this.previousImage();
+        }
+        start = null;
+      }, {passive:true});
     }
-
-    if (mainImageContainer) {
-      DOMUtils.addEventListener(mainImageContainer, 'click', () => {
-        this.openImageZoom();
-      });
-    }
+    main.onclick = event => {
+      if (swiped && event.detail) { swiped = false; return; }
+      if (this.images.length) this.openImageZoom();
+    };
 
     // Zoom modal controls
     this.setupZoomModalListeners();
@@ -208,13 +217,13 @@ class ProductDetailPage {
 
     if (thumbnailPrev) {
       DOMUtils.addEventListener(thumbnailPrev, 'click', () => {
-        this.scrollThumbnails('prev');
+        this.previousImage();
       });
     }
 
     if (thumbnailNext) {
       DOMUtils.addEventListener(thumbnailNext, 'click', () => {
-        this.scrollThumbnails('next');
+        this.nextImage();
       });
     }
   }
@@ -274,7 +283,7 @@ class ProductDetailPage {
    */
   updatePageTitle() {
     if (this.product) {
-      document.title = `${this.product.name} - Riya Collections`;
+      document.title = `${this.product.name} - ${storeSettings.store_name}`;
       
       // Update meta description
       const metaDesc = document.querySelector('meta[name="description"]');
@@ -527,6 +536,13 @@ class ProductDetailPage {
       const image = this.images[this.currentImageIndex];
       mainImage.src = image.url;
       mainImage.alt = image.altText || this.product.name;
+      const label = (this.currentImageIndex + 1) + ' / ' + this.images.length;
+      const text = image.altText && image.altText !== this.product.name ? label + ' · ' + image.altText : label;
+      document.getElementById('photo-caption').textContent = text;
+      document.getElementById('zoom-caption').textContent = text;
+      document.querySelector('.gallery-thumbnails').hidden = this.images.length < 2;
+      document.getElementById('thumbnail-prev').disabled = this.currentImageIndex === 0;
+      document.getElementById('thumbnail-next').disabled = this.currentImageIndex === this.images.length - 1;
     }
   }
 
@@ -537,24 +553,29 @@ class ProductDetailPage {
     const container = DOMUtils.getId('thumbnails-container');
     if (!container) return;
 
-    const thumbnailsHTML = this.images.map((image, index) => `
-      <div class="thumbnail-item ${index === this.currentImageIndex ? 'active' : ''}" 
-           data-index="${index}">
-        <img src="${image.url}" 
-             alt="${image.altText || this.product.name}" 
-             class="thumbnail-image">
-      </div>
-    `).join('');
+    this.fillStrip(container, 'thumbnail-item');
+  }
 
-    container.innerHTML = thumbnailsHTML;
-
-    // Add click listeners
-    const thumbnails = container.querySelectorAll('.thumbnail-item');
-    thumbnails.forEach((thumb, index) => {
-      DOMUtils.addEventListener(thumb, 'click', () => {
+  fillStrip(container, className) {
+    container.replaceChildren();
+    this.images.forEach((image, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = className;
+      button.dataset.index = index;
+      button.setAttribute('aria-label', 'View photo ' + (index + 1) + ' of ' + this.images.length);
+      const img = new Image();
+      img.className = 'thumbnail-image';
+      img.alt = image.altText || this.product.name;
+      img.src = image.url;
+      button.append(img);
+      button.onclick = () => {
         this.setCurrentImage(index);
-      });
+        if (className === 'zoom-thumbnail') this.updateZoomImage();
+      };
+      container.append(button);
     });
+    this.updateThumbnailActive();
   }
 
   /**
@@ -604,31 +625,15 @@ class ProductDetailPage {
    * Update active thumbnail
    */
   updateThumbnailActive() {
-    const thumbnails = DOMUtils.getElements('.thumbnail-item');
-    thumbnails.forEach((thumb, index) => {
-      thumb.classList.toggle('active', index === this.currentImageIndex);
-    });
-  }
-
-  /**
-   * Scroll thumbnails
-   */
-  scrollThumbnails(direction) {
-    const container = DOMUtils.getId('thumbnails-container');
-    if (!container) return;
-
-    const scrollAmount = 200;
-    const currentScroll = container.scrollLeft;
-    
-    if (direction === 'prev') {
-      container.scrollTo({
-        left: currentScroll - scrollAmount,
-        behavior: 'smooth'
-      });
-    } else {
-      container.scrollTo({
-        left: currentScroll + scrollAmount,
-        behavior: 'smooth'
+    for (const strip of document.querySelectorAll('.thumbnails-container, .zoom-modal__thumbnails')) {
+      Array.from(strip.children).forEach((thumb, index) => {
+        const active = index === this.currentImageIndex;
+        thumb.classList.toggle('active', active);
+        thumb.setAttribute('aria-pressed', String(active));
+        if (active && strip.clientWidth) {
+          const offset = thumb.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+          strip.scrollLeft += offset - (strip.clientWidth - thumb.offsetWidth) / 2;
+        }
       });
     }
   }
@@ -648,32 +653,16 @@ class ProductDetailPage {
     zoomImage.src = currentImage.url;
     zoomImage.alt = currentImage.altText || this.product.name;
 
-    // Render zoom thumbnails
-    if (zoomThumbnails && this.images.length > 1) {
-      const thumbnailsHTML = this.images.map((image, index) => `
-        <div class="zoom-thumbnail ${index === this.currentImageIndex ? 'active' : ''}" 
-             data-index="${index}">
-          <img src="${image.url}" alt="${image.altText || this.product.name}">
-        </div>
-      `).join('');
-
-      zoomThumbnails.innerHTML = thumbnailsHTML;
-
-      // Add click listeners
-      const zoomThumbs = zoomThumbnails.querySelectorAll('.zoom-thumbnail');
-      zoomThumbs.forEach((thumb, index) => {
-        DOMUtils.addEventListener(thumb, 'click', () => {
-          this.setCurrentImage(index);
-          this.updateZoomImage();
-        });
-      });
-    }
+    zoomThumbnails.hidden = this.images.length < 2;
+    if (!zoomThumbnails.hidden) this.fillStrip(zoomThumbnails, 'zoom-thumbnail');
 
     // Update navigation buttons
     this.updateZoomNavigation();
 
     // Show modal
     zoomModal.classList.add('show');
+    this.updateThumbnailActive();
+    document.getElementById('zoom-modal-close').focus();
     document.body.style.overflow = 'hidden';
   }
 
@@ -684,6 +673,7 @@ class ProductDetailPage {
     const zoomModal = DOMUtils.getId('zoom-modal');
     if (zoomModal) {
       zoomModal.classList.remove('show');
+      document.getElementById('zoom-btn').focus({preventScroll:true});
       document.body.style.overflow = '';
     }
   }
@@ -698,12 +688,6 @@ class ProductDetailPage {
       zoomImage.src = image.url;
       zoomImage.alt = image.altText || this.product.name;
     }
-
-    // Update zoom thumbnails
-    const zoomThumbnails = DOMUtils.getElements('.zoom-thumbnail');
-    zoomThumbnails.forEach((thumb, index) => {
-      thumb.classList.toggle('active', index === this.currentImageIndex);
-    });
 
     this.updateZoomNavigation();
   }
@@ -1080,7 +1064,7 @@ class ProductDetailPage {
     }
 
     // Update page title
-    document.title = 'Product Not Found - Riya Collections';
+    document.title = 'Product Not Found - ' + storeSettings.store_name;
   }
 
   /**

@@ -70,6 +70,7 @@ const productTools = (() => {
   function reviews(product, refreshRating) {
     const panel = document.getElementById('reviews-content');
     const form = document.getElementById('review-form');
+    if (!storeSettings.reviews_open) form.hidden = true;
     const list = document.getElementById('reviews-list');
     const more = document.getElementById('more-reviews');
     const status = panel.querySelector('[role="status"]');

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Product Details - Riya Collections</title>
+    <title>Product Details - e-Com</title>
     <meta name="description" content="View detailed information about our premium cosmetic products including images, specifications, and customer reviews.">
     
     <!-- Favicon -->
@@ -89,6 +89,7 @@
                                     </div>
                                 </div>
                                 
+                                <p id="photo-caption" aria-live="polite"></p>
                                 <!-- Thumbnail Gallery -->
                                 <div class="gallery-thumbnails">
                                     <div class="thumbnails-container" id="thumbnails-container">
@@ -199,7 +200,7 @@
                                     <i class="ri-truck-line"></i>
                                     <div class="feature-content">
                                         <h4>Free Shipping</h4>
-                                        <p>On orders over ₹500</p>
+                                        <p data-delivery>On orders from ₹500</p>
                                     </div>
                                 </div>
                                 <div class="feature-item">
@@ -304,20 +305,21 @@
     </main>
 
     <!-- Image Zoom Modal -->
-    <div class="zoom-modal" id="zoom-modal">
+    <div class="zoom-modal" id="zoom-modal" role="dialog" aria-modal="true" aria-label="Product photos">
         <div class="zoom-modal__overlay"></div>
         <div class="zoom-modal__content">
-            <button class="zoom-modal__close" id="zoom-modal-close">
+            <button class="zoom-modal__close" id="zoom-modal-close" aria-label="Close photos">
                 <i class="ri-close-line"></i>
             </button>
             <div class="zoom-modal__image-container">
                 <img src="" alt="" class="zoom-modal__image" id="zoom-modal-image">
             </div>
+            <p id="zoom-caption" aria-live="polite"></p>
             <div class="zoom-modal__nav">
-                <button class="zoom-nav-btn zoom-prev" id="zoom-prev">
+                <button class="zoom-nav-btn zoom-prev" id="zoom-prev" aria-label="Previous photo">
                     <i class="ri-arrow-left-line"></i>
                 </button>
-                <button class="zoom-nav-btn zoom-next" id="zoom-next">
+                <button class="zoom-nav-btn zoom-next" id="zoom-next" aria-label="Next photo">
                     <i class="ri-arrow-right-line"></i>
                 </button>
             </div>

@@ -11,8 +11,9 @@ const management = (() => {
   async function request(path, method = 'GET', body) {
     const res = await fetch(API_CONFIG.BASE_URL + (path.startsWith('/auth/') ? '' : '/admin') + path, {
       method,
-      headers: { Authorization: 'Bearer ' + localStorage.getItem('admin_auth_token'), 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: { Authorization: 'Bearer ' + localStorage.getItem('admin_auth_token'),
+        ...(body instanceof FormData ? {} : {'Content-Type':'application/json'}) },
+      body: body instanceof FormData ? body : JSON.stringify(body),
     });
     if (res.status === 401) location.replace('admin-login.html');
     const result = await res.json();
@@ -24,6 +25,65 @@ const management = (() => {
      <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
     : '<p class="tools-empty">No records found.</p>';
   const submit = title => `<button class="btn btn--primary btn--small" type="submit">${title}</button>`;
+  function storeControls({site, categories}) {
+    const text = (name, label, max, optional = false, type = 'text') => `
+      <label>${label}<input type="${type}" name="${name}" maxlength="${max}" value="${esc(site[name])}" ${optional ? '' : 'required'}></label>`;
+    const amount = (name, label) => `<label>${label}<input type="number" name="${name}"
+      min="0" step="0.01" max="${name === 'tax_rate' ? 100 : 999999}" value="${site[name]}" required></label>`;
+    const toggle = (name, label) => `<label class="setting-toggle"><input type="checkbox" name="${name}" ${site[name] ? 'checked' : ''}>${label}</label>`;
+    const category = row => `<form class="category-editor" data-category="${row.id || ''}">
+      <label>Category name<input required maxlength="100" name="name" value="${esc(row.name)}"></label>
+      <label>Description<input maxlength="2000" name="description" value="${esc(row.description)}"></label>
+      ${row.id ? `<label class="setting-toggle"><input name="active" type="checkbox" ${row.is_active ? 'checked' : ''}>Show in navigation</label>` : ''}
+      ${submit(row.id ? 'Save' : 'Add category')}</form>`;
+    return `<nav class="settings-nav" aria-label="Store management">
+      ${['Products','Orders','Customers','Inventory','Reviews','Analytics'].map(name =>
+        `<a class="btn btn--outline" href="#${name.toLowerCase()}">${name}</a>`).join('')}
+      <a class="btn btn--primary" href="/" target="_blank" rel="noopener">View store ↗</a>
+    </nav>
+    <form id="store-preferences" class="site-form">
+      <fieldset><legend>Brand &amp; homepage</legend>
+        ${text('store_name','Store name',32)}
+        ${text('hero_label','Homepage label',45)}
+        ${text('hero_title','Headline',36)}
+        ${text('hero_highlight','Highlighted line',36)}
+        <label class="wide">Introduction<textarea name="hero_description" rows="3" required maxlength="260">${esc(site.hero_description)}</textarea></label>
+        ${text('announcement','Announcement (optional)',180,true)}
+        <label class="wide">About the store<textarea name="about" rows="4" maxlength="1200" required>${esc(site.about)}</textarea></label>
+      </fieldset>
+      <fieldset><legend>Delivery &amp; tax</legend>
+        ${amount('delivery_fee','Delivery fee (₹)')}
+        ${amount('free_shipping','Free shipping from (₹)')}
+        ${amount('tax_rate','Tax (%)')}
+        <p class="wide">Changes apply to new orders. Use zero for free shipping on every order. Cash on delivery stays active.</p>
+      </fieldset>
+      <fieldset><legend>Store access</legend>
+        ${toggle('registration_open','New registrations')}
+        ${toggle('checkout_open','Accept new orders')}
+        ${toggle('reviews_open','Accept new reviews')}
+        ${toggle('show_promotions','Show promotions')}
+      </fieldset>
+      <fieldset><legend>Customer care</legend>
+        ${text('support_phone','Public helpline',24,true,'tel')}
+        ${text('support_email','Private support inbox',254,true,'email')}
+        ${text('order_email','Private order inbox',254,true,'email')}
+        <p class="wide">Leave inboxes blank to use server defaults. Only the helpline appears on Contact us.</p>
+      </fieldset>
+      ${submit('Save website settings')}
+    </form>
+    <h3>Store images</h3>
+    <form id="site-images">
+      ${['logo','hero_image'].map(key => `<label><img class="asset-preview" src="${esc(site[key])}" alt="">
+        ${key === 'logo' ? 'Logo' : 'Homepage photo'}<input type="file" name="${key}" accept="image/png,image/jpeg,image/webp"></label>`).join('')}
+      ${submit('Upload images')}
+      <button type="button" class="btn btn--outline" data-reset="logo">Use default logo</button>
+      <button type="button" class="btn btn--outline" data-reset="hero_image">Use default photo</button>
+    </form>
+    <p>JPG, PNG or WebP, up to 5 MB each. Use a square logo and a landscape homepage photo.</p>
+    <h3>Shop categories</h3>
+    <p>Hiding a category removes it from navigation. Use Products to unpublish individual items.</p>
+    ${category({})}${categories.map(category).join('')}`;
+  }
   function content(name, data) {
     switch (name) {
       case 'customers':
@@ -52,7 +112,7 @@ const management = (() => {
           '<h3>Top delivered products</h3>' +
           table(['Product','Units delivered'], data.best.map(row => [esc(row.name), row.units]));
       case 'settings':
-        return `<h3>My account</h3><p>${esc(data.user.email)} · Administrator · ${data.user.email_verified_at ? 'Verified' : 'Unverified'}</p>
+        return `${storeControls(data)}<h3>My account</h3><p>${esc(data.user.email)} · Administrator · ${data.user.email_verified_at ? 'Verified' : 'Unverified'}</p>
           <form id="admin-verify">${!data.user.email_verified_at && data.smtp ? submit('Send verification link') : ''}</form>
           <details class="tools-profile">
             <summary>Edit profile</summary>
@@ -140,6 +200,11 @@ const management = (() => {
       }
       output.onclick = e => {
         const btn = e.target.closest('button');
+        if (btn?.dataset.reset) {
+          if (confirm('Restore this image to its original version?'))
+            update(() => request('/settings', 'PUT', {['reset_' + btn.dataset.reset]:true}), btn);
+          return;
+        }
         if (btn?.dataset.page) { s.page += Number(btn.dataset.page); open(name); return; }
         if (!btn?.dataset.id) return;
         const next = btn.dataset.next === 'true';
@@ -152,7 +217,26 @@ const management = (() => {
         const form = e.target;
         const values = new FormData(form);
         const button = form.querySelector('button');
-        if (form.id === 'admin-profile') {
+        if (form.id === 'store-preferences') {
+          const body = Object.fromEntries(values);
+          for (const input of form.querySelectorAll('input[type=checkbox]')) body[input.name] = input.checked;
+          update(async () => {
+            const result = await request('/settings', 'PUT', body);
+            document.querySelector('.admin-brand-title').textContent = result.data.store_name;
+          }, button);
+        } else if (form.id === 'site-images') {
+          const files = new FormData();
+          for (const [name,file] of values) if (file.size) files.append(name,file);
+          update(() => request('/settings/images','POST',files), button);
+        } else if (form.matches('.category-editor')) {
+          const id = form.dataset.category;
+          const body = Object.fromEntries(values);
+          body.active = !id || values.has('active');
+          update(async () => {
+            await request('/categories' + (id ? '/' + id : ''), id ? 'PUT' : 'POST', body);
+            await window.adminProductManager?.loadCategories();
+          }, button);
+        } else if (form.id === 'admin-profile') {
           update(async () => {
             const result = await request('/auth/profile', 'PUT', Object.fromEntries(values));
             localStorage.setItem('admin_user_data', JSON.stringify(result.data.user));

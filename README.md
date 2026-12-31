@@ -1,6 +1,6 @@
-# Riya Collections
+# e-Com
 
-Riya Collections is a cosmetics storefront with a Node.js and Express API, a MySQL database and a vanilla HTML, CSS and JavaScript frontend. One Node process serves the storefront and `/api`.
+e-Com is a cosmetics storefront with a Node.js and Express API, a MySQL database and a vanilla HTML, CSS and JavaScript frontend. One Node process serves the storefront and `/api`.
 
 **Cash on Delivery (COD) is the only active payment method.** Customers pay at delivery. The server calculates prices from the catalog, reserves stock and creates one pending payment per order. Admins record collection after delivery. Cancelling an eligible order restores stock. There is no online checkout, SDK or gateway endpoint.
 
@@ -100,3 +100,11 @@ Customers receive order confirmation, status changes, cancellations and COD rece
 - The [integration workflow](.github/workflows/store.yml) installs from the lockfile and runs link, MySQL, API, local SMTP and Chrome checks. It also seeds and restores the demo database. `npm run test:store` is for an isolated Linux test environment with a disposable `riya_ci` database. See the workflow for exact environment settings.
 
 The [deployment guide](docs/deployment.md) covers backups, migration, deployment and rollback.
+
+## Store management
+
+Run `npm run migrate` before restarting Node after upgrading. Migration 011 keeps existing accounts and product photos. Existing environment variables, database names and local sign-in keys still work.
+
+- Open **Admin → System Settings** to change branding, homepage copy and imagery, announcements, the public helpline, private support and order inboxes, delivery charges, free shipping, tax and registration, checkout or review availability. Use **Save website settings** for text and rates. Image uploads and category edits have separate save buttons. Refresh open store tabs to see changes. Keep SMTP, SMS, database and signing credentials in the server environment.
+- Customers need a valid Indian mobile number. Customers with older profiles can sign in and add a number in **My Profile**. Use **Change email** with the current password, then confirm from the new mailbox within 30 minutes. The old sign-in remains active until confirmation. Sign in again after the change.
+- Under **Products**, add up to ten JPG, PNG or WebP images per product (5 MB each). Add captions for views such as ingredients, size or directions. The first image is the cover. Use the star or arrows to rearrange, then save. The editor saves product details and photo references together. Removing a photo detaches it from the listing without deleting shared or previously uploaded files from disk.
