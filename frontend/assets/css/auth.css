@@ -299,14 +299,17 @@
   text-decoration: underline;
 }
 
+.terms-links { margin-bottom: .5rem; font-size: var(--small-font-size); }
+#terms-agreement { flex: none; width: 1.15rem; height: 1.15rem; accent-color: var(--primary-color); }
 .terms-link {
   color: var(--primary-color);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: .2em;
   font-weight: var(--font-medium);
 }
 
 .terms-link:hover {
-  text-decoration: underline;
+  color: var(--primary-color-dark);
 }
 
 /*========== Password Strength Indicator ==========*/

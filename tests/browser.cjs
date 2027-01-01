@@ -118,6 +118,21 @@ async function shop(browser) {
   await page.setViewportSize({ width: 1280, height: 850 });
   console.log('Guest cart guards, legacy cart cleanup and mobile navigation passed');
   await page.goto('/pages/help.html');
+  await page.click('.store-footer a[href="/pages/terms.html"]');
+  await page.getByRole('heading', {name: 'Terms & Conditions', level: 1}).waitFor();
+  assert.equal(await page.locator('.terms-index a').count(), 7);
+  assert.ok(await page.locator('.terms-index a').evaluateAll(links =>
+    links.every(link => document.querySelector(link.hash)?.querySelector('h2'))));
+  assert.match(await page.locator('#delivery [data-delivery]').textContent(), /Shipping costs|Shipping is free/);
+  for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({width, height: 844});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Terms at ' + width);
+  }
+  await page.click('.terms-index a[href="#returns"]');
+  await page.waitForURL('**/terms.html#returns');
+  assert.match(await page.locator('#returns').textContent(), /30 days of purchase/);
+  console.log('Guest terms page, section links, store rates and responsive layout passed');
+  await page.goto('/pages/help.html');
   const contact = '#store-links a[href="/pages/contact.html"]';
   assert.ok(await page.isVisible(contact));
   await page.setViewportSize({ width: 390, height: 844 });
@@ -145,7 +160,13 @@ async function shop(browser) {
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.goto('/pages/register.html');
   await fill({ ...buyer, ...credentials, confirmPassword: credentials.password });
-  await page.locator('#terms-agreement').evaluate((el) => el.click());
+  const termsLink = page.locator('#register-form a[href="terms.html"]');
+  assert.equal(await termsLink.getAttribute('target'), '_blank');
+  assert.equal(await page.isChecked('#terms-agreement'), false);
+  await page.click('#register-btn');
+  await page.waitForSelector('#termsAgreement-error:not(:empty)');
+  await page.check('#terms-agreement');
+  assert.equal(await page.textContent('#termsAgreement-error'), '');
   await page.click('#register-btn');
   await page.waitForFunction(() => !!localStorage.riya_auth_token);
   const verification = readFileSync(process.env.MAIL_CAPTURE,'utf8').trim().split('\n')
@@ -265,6 +286,7 @@ async function shop(browser) {
   assert.equal(await page.locator('input[name="paymentMethod"]').count(), 1);
   assert.equal(await page.locator('input[name="paymentMethod"]:checked').inputValue(), 'cod');
   await page.click('#continue-to-review');
+  assert.equal(await page.getAttribute('#step-3 a[href="terms.html"]', 'target'), '_blank');
   await page.check('#sms-updates');
   await page.click('#place-order-btn');
   await page.waitForSelector('#order-confirmation-details .info-value');

@@ -53,6 +53,7 @@ for (const name of [
   'products',
   'product',
   'help',
+  'terms',
   'contact',
   'profile',
   'wishlist',

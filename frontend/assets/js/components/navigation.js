@@ -39,7 +39,8 @@
       <div><h2>My account</h2><a href="/pages/profile.html">Profile</a>
         <a href="/pages/profile.html#orders">My orders</a><a href="/pages/cart.html">Shopping cart</a></div>
       <div><h2>Customer care</h2><a href="/pages/contact.html">Contact us</a><a href="/pages/help.html#shipping">Shipping &amp; payment</a>
-        <a href="/pages/help.html#faq">Order help</a><a href="/pages/help.html#account">Account privacy</a></div>
+        <a href="/pages/help.html#faq">Order help</a><a href="/pages/help.html#account">Account privacy</a>
+        <a href="/pages/terms.html">Terms &amp; Conditions</a></div>
     </div>`;
 
   for (const link of document.querySelectorAll('.store-brand')) {
