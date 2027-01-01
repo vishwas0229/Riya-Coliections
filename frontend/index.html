@@ -20,7 +20,7 @@
     
     <link rel="stylesheet" href="/assets/css/theme.css">
 </head>
-<body>
+<body class="home-page">
     <!-- Navigation Header -->
     <header class="store-header" id="header"></header>
 
@@ -36,9 +36,8 @@
                     <p class="hero__description">From everyday skincare to a bold red lip, find the beauty essentials that feel like you.</p>
                     <div class="hero__buttons">
                         <a href="pages/products.html" class="btn btn--primary">Shop now <i class="ri-arrow-right-line" aria-hidden="true"></i></a>
-                        <a href="#categories" class="btn btn--outline">Shop by category</a>
+                        <a href="#categories" class="btn btn--outline">Shop by category <i class="ri-arrow-right-line" aria-hidden="true"></i></a>
                     </div>
-                    <a href="#featured-products" class="hero__picks">Featured picks <i class="ri-arrow-right-up-line" aria-hidden="true"></i></a>
                 </div>
             </div>
         </section>
@@ -47,10 +46,10 @@
         <section class="categories section" id="categories" aria-labelledby="categories-title">
             <div class="container">
                 <header class="section__header">
-                    <span class="section__subtitle">Shop by Category</span>
+                    <span class="section__subtitle">Shop by category</span>
                     <h2 class="section__title" id="categories-title">Explore Our Collections</h2>
                     <p class="section__description">
-                        Discover our carefully curated categories of premium beauty products
+                        Explore a category or <a href="#featured-products">jump to featured picks</a>.
                     </p>
                 </header>
                 
@@ -76,20 +75,20 @@
                 </div>
                 
                 <div class="featured__controls">
-                    <div class="featured__tabs">
-                        <button class="featured__tab active" data-category="all">All Products</button>
-                        <button class="featured__tab" data-category="1">Face Makeup</button>
-                        <button class="featured__tab" data-category="2">Lip Care</button>
-                        <button class="featured__tab" data-category="3">Hair Care</button>
-                        <button class="featured__tab" data-category="4">Skin Care</button>
+                    <div class="featured__tabs" role="group" aria-label="Filter featured products">
+                        <button class="featured__tab active" aria-pressed="true" data-category="all">All Products</button>
+                        <button class="featured__tab" aria-pressed="false" data-category="1">Face Makeup</button>
+                        <button class="featured__tab" aria-pressed="false" data-category="2">Lip Care</button>
+                        <button class="featured__tab" aria-pressed="false" data-category="3">Hair Care</button>
+                        <button class="featured__tab" aria-pressed="false" data-category="4">Skin Care</button>
                     </div>
                     
                     <div class="featured__navigation">
-                        <button class="featured__nav-btn featured__prev" id="featured-prev">
-                            <i class="ri-arrow-left-line"></i>
+                        <button class="featured__nav-btn featured__prev" id="featured-prev" aria-label="Previous products" aria-controls="featured-carousel" disabled>
+                            <i class="ri-arrow-left-line" aria-hidden="true"></i>
                         </button>
-                        <button class="featured__nav-btn featured__next" id="featured-next">
-                            <i class="ri-arrow-right-line"></i>
+                        <button class="featured__nav-btn featured__next" id="featured-next" aria-label="Next products" aria-controls="featured-carousel" disabled>
+                            <i class="ri-arrow-right-line" aria-hidden="true"></i>
                         </button>
                     </div>
                 </div>
@@ -107,7 +106,7 @@
                 <div class="featured__view-all">
                     <a href="pages/products.html" class="btn btn--outline">
                         View All Products
-                        <i class="ri-arrow-right-line"></i>
+                        <i class="ri-arrow-right-line" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
@@ -127,11 +126,11 @@
                             </p>
                             <a href="pages/products.html?sale=true" class="btn btn--white">
                                 Shop Sale
-                                <i class="ri-arrow-right-line"></i>
+                                <i class="ri-arrow-right-line" aria-hidden="true"></i>
                             </a>
                         </div>
                         <div class="promotion__image">
-                            <img src="assets/categories/Face_Makeup.png" alt="Summer Sale" class="promotion__img">
+                            <img src="assets/categories/Face_Makeup.png" alt="" class="promotion__img">
                         </div>
                     </div>
                     
@@ -143,13 +142,13 @@
                             <p class="promotion__description">
                                 Discover the latest beauty trends and products
                             </p>
-                            <a href="pages/products.html?new=true" class="btn btn--primary">
+                            <a href="pages/products.html?new=true" class="btn btn--white">
                                 Explore New
-                                <i class="ri-arrow-right-line"></i>
+                                <i class="ri-arrow-right-line" aria-hidden="true"></i>
                             </a>
                         </div>
                         <div class="promotion__image">
-                            <img src="assets/categories/Lip_Care.png" alt="New Arrivals" class="promotion__img">
+                            <img src="assets/categories/Lip_Care.png" alt="" class="promotion__img">
                         </div>
                     </div>
                     
@@ -161,13 +160,13 @@
                             <p class="promotion__description" data-delivery>
                                 On orders from ₹500
                             </p>
-                            <a href="pages/products.html" class="btn btn--outline">
+                            <a href="pages/products.html" class="btn btn--white">
                                 Start Shopping
-                                <i class="ri-arrow-right-line"></i>
+                                <i class="ri-arrow-right-line" aria-hidden="true"></i>
                             </a>
                         </div>
-                        <div class="promotion__icon">
-                            <i class="ri-truck-line"></i>
+                        <div class="promotion__image">
+                            <img src="assets/categories/Hair_Care.png" alt="" class="promotion__img">
                         </div>
                     </div>
                 </div>
@@ -231,12 +230,15 @@
                         
                         <form class="newsletter__form" id="newsletter-form">
                             <div class="newsletter__input-group">
-                                <input type="email" class="newsletter__input" placeholder="Enter your email address" required>
+                                <label class="sr-only" for="newsletter-email">Email address</label>
+                                <input id="newsletter-email" name="email" type="email" autocomplete="email"
+                                       class="newsletter__input" placeholder="Email address" required>
                                 <button type="submit" class="newsletter__btn">
                                     Subscribe
-                                    <i class="ri-send-plane-line"></i>
+                                    <i class="ri-send-plane-line" aria-hidden="true"></i>
                                 </button>
                             </div>
+                            <p class="newsletter__status" role="status"></p>
                         </form>
                         
                         <p class="newsletter__privacy">
@@ -245,7 +247,7 @@
                     </div>
                     
                     <div class="newsletter__image">
-                        <img src="assets/categories/Skin_Care.png" alt="Beauty Newsletter" class="newsletter__img">
+                        <img src="assets/categories/Skin_Care.png" alt="" class="newsletter__img">
                     </div>
                 </div>
             </div>
