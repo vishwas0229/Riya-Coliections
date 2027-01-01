@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard - Riya Collections</title>
+    <title>Admin Dashboard - e-Com</title>
     
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="../assets/logo.svg">
@@ -27,7 +27,7 @@
                     <i class="ri-admin-line"></i>
                 </div>
                 <div class="admin-brand-text">
-                    <h1 class="admin-brand-title">Riya Collections</h1>
+                    <h1 class="admin-brand-title">e-Com</h1>
                     <span class="admin-brand-subtitle">Admin Panel</span>
                 </div>
             </div>
@@ -857,6 +857,11 @@
                                 <span class="checkbox-mark"></span>
                                 <span class="checkbox-label">Product is active</span>
                             </label>
+                            <label class="form-checkbox">
+                                <input type="checkbox" id="productFeatured" name="is_featured">
+                                <span class="checkbox-mark"></span>
+                                <span class="checkbox-label">Prioritize in homepage featured picks</span>
+                            </label>
                         </div>
                     </div>
                     
@@ -865,7 +870,7 @@
                         <h4 class="form-section-title">Product Images</h4>
                         
                         <div class="image-upload-area" id="imageUploadArea">
-                            <div class="upload-dropzone" id="uploadDropzone">
+                            <div class="upload-dropzone" id="uploadDropzone" role="button" tabindex="0" aria-label="Choose product photos">
                                 <div class="upload-icon">
                                     <i class="ri-image-add-line"></i>
                                 </div>
@@ -873,9 +878,10 @@
                                     <p>Drag and drop images here or <span class="upload-link">browse files</span></p>
                                     <small>Supports: JPG, PNG, WebP (Max 5MB each, up to 10 images)</small>
                                 </div>
-                                <input type="file" id="productImages" name="images" multiple accept="image/*" style="display: none;">
+                                <input type="file" id="productImages" name="images" multiple accept="image/png,image/jpeg,image/webp" style="display: none;">
                             </div>
                             
+                            <p>Add up to 10 views, including packaging, shades or ingredients. The first photo is the cover. Use the star to choose another cover and the arrows to reorder. Save the product to apply changes.</p>
                             <div class="uploaded-images" id="uploadedImages"></div>
                         </div>
                     </div>

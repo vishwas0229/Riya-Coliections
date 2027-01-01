@@ -78,6 +78,14 @@ class CheckoutPage {
     try {
       if (!requireCartLogin()) return;
       const { user, verification_required, sms_provider } = (await ApiService.auth.getProfile()).data;
+      if (!storeSettings.checkout_open || (user.role !== 'admin' && !ValidationUtils.phone(user.phone))) {
+        this.elements.checkoutLoading.style.display = 'none';
+        const notice = document.getElementById('checkout-blocked');
+        notice.querySelector('p').textContent = storeSettings.checkout_open ?
+          'Add a valid mobile number in My Profile to continue.' : 'New orders are paused. Your cart is saved.';
+        notice.hidden = false;
+        return;
+      }
       if (verification_required && !user.emailVerifiedAt) {
         this.elements.checkoutLoading.style.display = 'none';
         document.getElementById('verification-warning').hidden = false;
@@ -89,6 +97,8 @@ class CheckoutPage {
         document.getElementById('sms-mode').textContent = sms_provider === 'mock'
           ? 'Preview mode only. No SMS will be sent.' : 'India numbers only. Applies to this order.';
       }
+      const phone = document.getElementById('phone');
+      if (phone && !phone.value) phone.value = user.phone || '';
       this.bindEvents();
       const methods = (await api.get('/payments/methods')).data;
       for (const radio of this.elements.paymentRadios) {
@@ -485,7 +495,7 @@ class CheckoutPage {
     if (value && isValid) {
       switch (fieldName) {
         case 'phone':
-          if (!/^[\+]?[0-9\s\-\(\)]{10,15}$/.test(value)) {
+          if (!ValidationUtils.phone(value)) {
             isValid = false;
             errorMessage = 'Please enter a valid phone number';
           }
@@ -786,12 +796,12 @@ class CheckoutPage {
     let discountAmount = this.cartData.discount || 0;
     
     // Calculate shipping
-    let shippingCost = subtotal >= 500 ? 0 : 50;
+    const shippingCost = deliveryCost(subtotal);
     
     
-    // Calculate tax (18% GST)
+    // Calculate tax
     const taxableAmount = subtotal - discountAmount;
-    const taxAmount = taxableAmount * 0.18;
+    const taxAmount = storeTax(taxableAmount);
     
     // Calculate total
     const total = subtotal - discountAmount + shippingCost + taxAmount;
@@ -852,6 +862,7 @@ class CheckoutPage {
           product_id: item.product_id || item.id,
           quantity: item.quantity
         })),
+        expected_total: Number(this.calculateTotal().toFixed(2)),
         shipping_address_id: this.shippingAddress.id,
         payment_method: 'cod',
         sms_updates: document.getElementById('sms-updates').checked,
@@ -969,7 +980,7 @@ class CheckoutPage {
       return total + (item.price * item.quantity);
     }, 0);
     
-    let shippingCost = subtotal >= 500 ? 0 : 50;
+    const shippingCost = deliveryCost(subtotal);
     
     
     return shippingCost;
@@ -987,7 +998,7 @@ class CheckoutPage {
     const shippingCost = this.calculateShippingCost();
     const taxableAmount = subtotal - discountAmount;
     
-    return taxableAmount * 0.18;
+    return storeTax(taxableAmount);
   }
   
   /**

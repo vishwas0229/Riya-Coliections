@@ -3,6 +3,8 @@ import { auth, admin } from './auth.js';
 import { page, ok, check, field, number } from '../http.js';
 import { one, query, transaction } from '../db.js';
 import { enabled } from '../services/mail.js';
+import { settings, saveSettings } from '../services/settings.js';
+import { photos, withImages } from '../services/images.js';
 import { provider } from '../services/sms.js';
 
 const routes = Router();
@@ -18,6 +20,7 @@ routes.get('/products/:id/reviews', async (req, res) => {
   ok(res, reviews, 200, pager.meta(total));
 });
 routes.post('/products/:id/reviews', auth, async (req, res) => {
+  check((await settings()).reviews_open, 'New reviews are paused.', 403);
   const id = number(req.params.id);
   const purchase = await one(
     `SELECT o.id FROM orders o JOIN order_items i ON i.order_id=o.id JOIN products p ON p.id=i.product_id
@@ -87,11 +90,17 @@ routes.get('/admin/settings', async (req, res) => {
        SUM(sent_at IS NULL AND attempts<8) waiting, SUM(sent_at IS NULL AND attempts>=8) failed
        FROM store_outbox GROUP BY channel`,
   );
-  ok(res, { low_stock_limit, queue, smtp: enabled, sms: provider, user: req.user });
+  ok(res, { site: await settings(), categories: await query('SELECT id,name,description,is_active FROM categories ORDER BY sort_order,id'), low_stock_limit, queue, smtp: enabled, sms: provider, user: req.user });
 });
 routes.put('/admin/settings', async (req, res) => {
-  await query('UPDATE store_settings SET low_stock_limit=? WHERE id=1', [number(req.body.limit, 0, 99999)]);
-  ok(res);
+  ok(res, await saveSettings(req.body));
+});
+routes.post('/admin/settings/images', photos.fields([{ name:'logo', maxCount:1 }, { name:'hero_image', maxCount:1 }]), async (req, res) => {
+  const files = Object.values(req.files || {}).flat();
+  check(files.length, 'Choose a logo or hero image.', 422);
+  const updated = await withImages(files, 'store', urls =>
+    saveSettings({}, Object.fromEntries(files.map((file, i) => [file.fieldname, urls[i]]))));
+  ok(res, updated);
 });
 routes.get('/admin/reviews', async (req, res) => {
   const pager = page(req.query);

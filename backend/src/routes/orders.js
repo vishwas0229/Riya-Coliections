@@ -7,6 +7,8 @@ import { smsEnabled, mobile, provider } from '../services/sms.js';
 import { enabled, notify } from '../services/mail.js';
 import { cartLines, totals } from '../services/totals.js';
 
+import { settings } from '../services/settings.js';
+
 const routes = Router();
 routes.get('/payments/methods', (req, res) => ok(res, { cod: { name: 'Cash on Delivery', enabled: true } }));
 routes.use(['/orders', '/admin/orders', '/payments'], auth);
@@ -64,7 +66,7 @@ routes.post('/orders', async (req, res) => {
 
   const result = await transaction(async (db) => {
     // Serialize attempts by account before checking the unique checkout reference.
-    const buyer = await one('SELECT email_verified_at FROM users WHERE id=? AND is_active=1 FOR UPDATE', [uid], db);
+    const buyer = await one('SELECT email_verified_at,phone,role FROM users WHERE id=? AND is_active=1 FOR UPDATE', [uid], db);
     check(buyer, 'Session expired', 401);
     const prior = await one('SELECT * FROM orders WHERE user_id=? AND checkout_key=?', [uid, key], db);
     if (prior) {
@@ -79,11 +81,15 @@ routes.post('/orders', async (req, res) => {
       );
       return { order: existing, status: 200 };
     }
+    const config = await settings(db);
+    check(config.checkout_open, 'New orders are paused.', 403);
+    check(buyer.role === 'admin' || mobile(buyer.phone), 'Add your mobile number in My Profile before checkout.', 422);
     check(!enabled || buyer.email_verified_at, 'Verify your email in My Profile before checkout.', 403);
     const shippingAddress = await one(
       'SELECT phone FROM addresses WHERE id=? AND user_id=? FOR UPDATE', [address, uid], db,
     );
     check(shippingAddress, 'Address not found', 404);
+    check(mobile(shippingAddress.phone), 'Update the delivery mobile number in My Profile.', 422);
     const alerts = b.sms_updates === true;
     if (alerts) {
       check(smsEnabled, 'SMS unavailable. Refresh checkout.', 409);
@@ -103,8 +109,9 @@ routes.post('/orders', async (req, res) => {
         total_price: (Math.round(p.price * 100) * quantity) / 100,
       });
     }
-    const { subtotal, tax, shipping, total } = totals(items);
-    const orderNo = 'RC' + randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase();
+    const { subtotal, tax, shipping, total } = totals(items, config);
+    if (b.expected_total != null) check(Number(b.expected_total) === total, 'The total changed. Refresh checkout to review it.', 409);
+    const orderNo = 'EC' + randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase();
     const { insertId: id } = await query(
       `INSERT INTO orders
       (order_number,user_id,checkout_key,status,payment_status,payment_method,subtotal,tax_amount,shipping_amount,total_amount,shipping_address_id,notes)

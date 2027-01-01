@@ -3,6 +3,8 @@ import { auth } from './auth.js';
 import { number, field, check, ok } from '../http.js';
 import { query, one, transaction } from '../db.js';
 
+import { mobile } from '../services/sms.js';
+
 const routes = Router();
 routes.use(['/cart', '/addresses', '/notifications'], auth);
 routes.get('/notifications', async (req, res) => {
@@ -105,10 +107,11 @@ async function saveAddress(req, res) {
       state: field(data.state),
       country: field(data.country || 'India'),
       postal_code: field(data.postal_code, 20),
-      phone: field(data.phone, 20, true),
+      phone: mobile(field(data.phone, 20)),
       is_saved: saved,
       is_default: Number(saved && Boolean(data.is_default)),
     };
+    check(values.phone, 'Enter a valid Indian mobile number.', 422);
     check(['home', 'work', 'other'].includes(values.type), 'Invalid address type', 422);
     if (values.is_default) await query('UPDATE addresses SET is_default=0 WHERE user_id=?', [uid], db);
     // Keep past order addresses stable when an address book entry changes.

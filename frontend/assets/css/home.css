@@ -1,13 +1,13 @@
 /* Full-bleed campaign artwork, with the copy on the shaded side. */
 .hero {
-  --screen:calc(100vh - var(--header-height) - 1px);
+  --screen:calc(100vh - var(--header-height) - var(--notice-height, 0px) - 1px);
   position:relative;
   isolation:isolate;
   background:#130c11;
   color:white;
 }
 @supports (height:100dvh) {
-  .hero { --screen:calc(100dvh - var(--header-height) - 1px); }
+  .hero { --screen:calc(100dvh - var(--header-height) - var(--notice-height, 0px) - 1px); }
 }
 .hero__art, .hero::before {
   position:absolute;

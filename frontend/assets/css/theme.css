@@ -462,3 +462,31 @@ body i[class*="ri-"]:where(:not(button *, .btn *, .feature__icon *, .stat-card-i
   html { scroll-behavior:auto; }
   *, *::before, *::after { transition-duration:0s !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
 }
+
+.store-bar .store-brand { min-width:0; }
+.store-brand span { overflow:hidden; text-overflow:ellipsis; }
+.store-brand img { object-fit:contain; flex:none; }
+.store-announcement { background:var(--primary-color-dark); color:white; padding:.5rem 1rem; text-align:center; overflow-wrap:anywhere; }
+.hero__text, .admin-brand-title, .store-brand { overflow-wrap:anywhere; }
+@media (min-width: 761px) and (orientation: landscape) { .hero__text { max-width:48vw; } }
+.contact-intro .btn, #change-email { margin-top:1rem; }
+#email-edit-link { color:var(--primary-color); margin-left:.6rem; text-decoration:underline; }
+#change-email label { display:block; margin-top:.85rem; }
+#change-email input { width:100%; margin-top:.25rem; }
+.promotions[hidden], #review-form[hidden] { display:none; }
+
+.settings-nav { display:flex; flex-wrap:wrap; gap:.65rem; margin:1rem 0; }
+#store-preferences { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr)); align-items:stretch; gap:1rem; }
+.site-form fieldset { min-inline-size:0; padding:1rem; border:1px solid var(--border-color); border-radius:1rem; background:#fff9fcaa; }
+.site-form legend { padding:0 .45rem; font-weight:650; color:var(--primary-color-dark); }
+.site-form label { display:block; margin-bottom:.75rem; font-size:.9rem; }
+.site-form :is(input:not([type=checkbox]),textarea) { width:100%; }
+.site-form textarea { display:block; margin-top:.35rem; font:inherit; border:1px solid var(--border-color); border-radius:.6rem; padding:.75rem; resize:vertical; }
+.site-form > button { grid-column:1/-1; justify-self:start; }
+.management .setting-toggle { display:flex; align-items:center; gap:.5rem; }
+.management .setting-toggle input { margin:0; accent-color:var(--primary-color); }
+.management .category-editor, #site-images { align-items:end; margin-block:1rem; border-bottom:1px solid var(--border-color); padding-bottom:1rem; }
+.category-editor label, #site-images label { flex:1 1 12rem; min-width:0; }
+.category-editor label:not(.setting-toggle) input, #site-images input { display:block; width:100%; }
+.category-editor .setting-toggle { align-self:center; }
+.asset-preview { height:5rem; max-width:100%; object-fit:contain; margin-bottom:.75rem; }

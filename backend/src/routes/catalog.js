@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { randomUUID } from 'node:crypto';
-import multer from 'multer';
-import sharp from 'sharp';
+import { photos, withImages } from '../services/images.js';
 import { auth, admin } from './auth.js';
 import { page, ok, check, field, number } from '../http.js';
 import { join } from 'node:path';
@@ -87,7 +84,12 @@ function list(adminView = false) {
       args,
     );
     const products = await query(projection + where + ' ORDER BY ' + sort + ',p.id DESC' + pager.limit, args);
-    ok(res, products.map(productView), 200, pager.meta(total));
+    const pagination = pager.meta(total);
+    if (adminView) {
+      const limits = await one('SELECT low_stock_limit FROM store_settings WHERE id=1');
+      pagination.low_stock_limit = limits.low_stock_limit;
+    }
+    ok(res, products.map(productView), 200, pagination);
   };
 }
 routes.get(['/products', '/products/search', '/products/featured', '/categories/:id/products'], list());
@@ -105,6 +107,8 @@ routes.get('/categories/:id', async (req, res) => {
   check(category, 'Category not found', 404);
   ok(res, category);
 });
+routes.get('/admin/categories', auth, admin, async (req, res) =>
+  ok(res, await query('SELECT id,name,is_active FROM categories ORDER BY sort_order,id')));
 routes.post('/admin/categories', auth, admin, async (req, res) => {
   const { insertId } = await query('INSERT INTO categories(name,description) VALUES (?,?)', [
     field(req.body.name),
@@ -114,9 +118,11 @@ routes.post('/admin/categories', auth, admin, async (req, res) => {
 });
 routes.put('/admin/categories/:id', auth, admin, async (req, res) => {
   const id = number(req.params.id);
-  await query('UPDATE categories SET name=?,description=? WHERE id=?', [
+  check(req.body.active == null || typeof req.body.active === 'boolean', 'Invalid category status.', 422);
+  await query('UPDATE categories SET name=?,description=?,is_active=COALESCE(?,is_active) WHERE id=?', [
     field(req.body.name),
     field(req.body.description, 2000, true),
+    req.body.active ?? null,
     id,
   ]);
   ok(res, await one('SELECT * FROM categories WHERE id=?', [id]));
@@ -153,10 +159,47 @@ routes.get('/admin/products/:id/images', auth, admin, async (req, res) =>
   ok(res, { images: (await detail(req.params.id, true)).images }),
 );
 
+function parseJSON(value) {
+  try { return JSON.parse(value); }
+  catch { check(false, 'Invalid product details.', 422); }
+}
+
+// The cover is always first. A submitted snapshot must match the saved gallery,
+// so a stale editor cannot accidentally remove another admin's new photos.
+async function saveGallery(db, id, gallery, urls) {
+  check(Array.isArray(gallery?.items) && gallery.items.length <= 10, 'Use up to 10 product photos.', 422);
+  const saved = await query(
+    'SELECT id,alt_text,is_primary,sort_order FROM product_images WHERE product_id=? ORDER BY is_primary DESC,sort_order,id FOR UPDATE',
+    [id], db);
+  const snapshot = saved.map(row => [row.id, row.alt_text, row.is_primary, row.sort_order]);
+  check(JSON.stringify(gallery.original) === JSON.stringify(snapshot), 'Photos changed. Reopen the product.', 409);
+  const unused = new Set(saved.map(row => row.id));
+  let next = 0;
+  for (const [index, entry] of gallery.items.entries()) {
+    const caption = field(entry?.caption, 255, true);
+    const values = [caption, Number(index === 0), index, id];
+    if (entry?.id != null) {
+      const imageId = number(entry.id);
+      check(unused.delete(imageId), 'Invalid or duplicate photo.', 422);
+      await query('UPDATE product_images SET alt_text=?,is_primary=?,sort_order=? WHERE product_id=? AND id=?',
+        [...values, imageId], db);
+    } else {
+      check(entry && next < urls.length, 'Missing photo.', 422);
+      await query('INSERT INTO product_images(alt_text,is_primary,sort_order,product_id,image_url) VALUES (?,?,?,?,?)',
+        [...values, urls[next++]], db);
+    }
+  }
+  check(next === urls.length, 'Unexpected photo.', 422);
+  for (const imageId of unused)
+    await query('DELETE FROM product_images WHERE product_id=? AND id=?', [id, imageId], db);
+}
+
 async function save(req, res) {
   const id = req.params.id && number(req.params.id);
   const previous = id ? await detail(id, true) : {};
-  const data = { ...previous, ...req.body };
+  const multipart = req.is('multipart/form-data');
+  const gallery = multipart ? parseJSON(req.body.gallery) : null;
+  const data = { ...previous, ...(multipart ? parseJSON(req.body.product) : req.body) };
   check(
     Number.isFinite(+data.price) && +data.price > 0 && +data.price < 1000000,
     'Invalid product price',
@@ -177,68 +220,41 @@ async function save(req, res) {
   ];
   const set =
     'name=?,description=?,ingredients=?,usage_instructions=?,price=?,stock_quantity=?,category_id=?,brand=?,sku=?,is_active=?,is_featured=?';
-  const saved = id
-    ? await query('UPDATE products SET ' + set + ' WHERE id=? AND stock_quantity=?',
-      [...values, id, number(data.previous_stock ?? previous.stock_quantity, 0)])
-    : await query('INSERT INTO products SET ' + set, values);
-  check(saved.affectedRows, 'Stock changed. Reopen this product before saving.', 409);
-  ok(res, await detail(id || saved.insertId, true), id ? 200 : 201);
+  const productId = await withImages(req.files || [], 'products/' + (id || 'new'), urls => transaction(async db => {
+    const saved = id
+      ? await query('UPDATE products SET ' + set + ' WHERE id=? AND stock_quantity=?',
+        [...values, id, number(data.previous_stock ?? previous.stock_quantity, 0)], db)
+      : await query('INSERT INTO products SET ' + set, values, db);
+    check(saved.affectedRows, 'Stock changed. Reopen this product before saving.', 409);
+    const productId = id || saved.insertId;
+    if (multipart) await saveGallery(db, productId, gallery, urls);
+    return productId;
+  }));
+  ok(res, await detail(productId, true), id ? 200 : 201);
 }
-routes.post('/admin/products', auth, admin, save);
-routes.put('/admin/products/:id', auth, admin, save);
+routes.post('/admin/products', auth, admin, photos.array('images', 10), save);
+routes.put('/admin/products/:id', auth, admin, photos.array('images', 10), save);
 routes.delete('/admin/products/:id', auth, admin, async (req, res) => {
   await query('UPDATE products SET is_active=0 WHERE id=?', [number(req.params.id)]);
   ok(res);
 });
-const upload = multer({ limits: { fileSize: 5 * 1024 * 1024, files: 6 }, storage: multer.memoryStorage() });
-routes.post(
-  '/admin/products/:id/images',
-  auth,
-  admin,
-  upload.fields([{ name: 'images[]' }, { name: 'images' }]),
-  async (req, res) => {
-    const id = number(req.params.id),
-      files = Object.values(req.files || {}).flat();
+// Preserve the append-only multipart endpoint for existing clients.
+routes.post('/admin/products/:id/images', auth, admin,
+  photos.fields([{ name: 'images[]' }, { name: 'images' }]), async (req, res) => {
+    const id = number(req.params.id);
+    const files = Object.values(req.files || {}).flat();
     check(files.length, 'Images required');
-    await detail(id, true);
-    const dir = join(paths.uploads, 'products', String(id));
-    await mkdir(dir, { recursive: true });
-    const urls = [];
-    for (const file of files) {
-      const image = sharp(file.buffer, { limitInputPixels: 25000000 });
-      const meta = await image.metadata().catch(() => null);
-      check(meta && ['jpeg', 'png', 'webp', 'gif'].includes(meta.format), 'Unsupported image', 422);
-      const filename = randomUUID() + '.jpg';
-      await image
-        .rotate()
-        .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
-        .flatten({ background: '#fff' })
-        .jpeg({ quality: 86 })
-        .toFile(join(dir, filename));
-      urls.push(`/uploads/products/${id}/${filename}`);
-    }
-    await transaction(async (db) => {
-      await one('SELECT id FROM products WHERE id=? FOR UPDATE', [id], db);
-      const current = await one(
-        'SELECT id FROM product_images WHERE product_id=? AND is_primary=1',
-        [id],
-        db,
-      );
-      const primary =
-        req.body.primary_index != null
-          ? number(req.body.primary_index, 0, urls.length - 1)
-          : current
-            ? -1
-            : 0;
+    const uploaded = await withImages(files, 'products/' + id, urls => transaction(async db => {
+      check(await one('SELECT id FROM products WHERE id=? FOR UPDATE', [id], db), 'Product not found', 404);
+      const { total } = await one('SELECT COUNT(*) total FROM product_images WHERE product_id=?', [id], db);
+      check(total + urls.length <= 10, 'Use up to 10 product photos.', 422);
+      const primary = req.body.primary_index == null ? (total ? -1 : 0) : number(req.body.primary_index, 0, urls.length - 1);
       if (primary !== -1) await query('UPDATE product_images SET is_primary=0 WHERE product_id=?', [id], db);
       for (const [i, url] of urls.entries())
-        await query(
-          'INSERT INTO product_images(product_id,image_url,is_primary) VALUES(?,?,?)',
-          [id, url, Number(primary === i)],
-          db,
-        );
-    });
-    ok(res, { uploaded_images: urls.map((url) => ({ url })) });
-  },
-);
+        await query('INSERT INTO product_images(product_id,image_url,is_primary,sort_order) VALUES(?,?,?,?)',
+          [id, url, Number(primary === i), total + i], db);
+      return urls.map(url => ({url}));
+    }));
+    ok(res, { uploaded_images: uploaded });
+  });
 export default routes;

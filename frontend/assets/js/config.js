@@ -1,5 +1,63 @@
+const storeSettings = Object.freeze({
+  store_name: 'e-Com', logo: '/assets/logo.svg', delivery_fee: 50, free_shipping: 500, tax_rate: 18,
+  registration_open: true, checkout_open: true, reviews_open: true, show_promotions: true,
+  ...JSON.parse(document.getElementById('store-data')?.textContent || '{}'),
+});
+function deliveryCost(amount) {
+  return Math.round(amount * 100) >= Math.round(storeSettings.free_shipping * 100) ? 0 : storeSettings.delivery_fee;
+}
+function storeTax(amount) {
+  return Math.round(Math.round(amount * 100) * Math.round(storeSettings.tax_rate * 100) / 10000) / 100;
+}
+document.addEventListener('DOMContentLoaded', () => {
+  const config = storeSettings;
+  for (const [selector, value] of [
+    ['.hero__subtitle', config.hero_label], ['.hero__title span:first-child', config.hero_title],
+    ['.hero__title span:last-child', config.hero_highlight], ['.hero__description', config.hero_description],
+    ['#about p', config.about],
+  ]) {
+    const element = document.querySelector(selector);
+    if (element && value) element.textContent = value;
+  }
+  const promo = document.querySelector('.promotions');
+  if (promo && !config.show_promotions) promo.hidden = true;
+  const header = document.querySelector('.store-header');
+  if (header && config.announcement) {
+    const note = document.createElement('p');
+    note.className = 'store-announcement';
+    note.textContent = config.announcement;
+    header.before(note);
+    document.documentElement.style.setProperty('--notice-height', note.offsetHeight + 'px');
+    if (window.ResizeObserver) new ResizeObserver(() =>
+      document.documentElement.style.setProperty('--notice-height', note.offsetHeight + 'px')).observe(note);
+  }
+  const support = document.querySelector('.contact-intro > div');
+  if (support && config.support_phone) {
+    const call = document.createElement('a');
+    call.href = 'tel:' + config.support_phone.replace(/[^+0-9]/g, '');
+    call.textContent = 'Call ' + config.support_phone;
+    call.className = 'btn btn--outline';
+    support.append(call);
+  }
+  const register = document.getElementById('register-form');
+  if (register && !config.registration_open) {
+    const notice = document.createElement('p');
+    notice.className = 'account-notice';
+    notice.textContent = 'New registrations are paused. Existing customers can still sign in.';
+    register.replaceWith(notice);
+  }
+  for (const label of document.querySelectorAll('[data-delivery]')) {
+    const free = config.free_shipping === 0 || config.delivery_fee === 0;
+    const threshold = '₹' + config.free_shipping;
+    label.textContent = label.dataset.delivery === 'details'
+      ? (free ? 'Shipping is free.' : `Shipping costs ₹${config.delivery_fee} below ${threshold} and is free from ${threshold}.`)
+        + ` Tax is ${config.tax_rate}%. Review the total before placing your order.`
+      : free ? 'Free shipping on all orders' : 'Free shipping from ' + threshold;
+  }
+});
+
 /**
- * Configuration file for Riya Collections Frontend
+ * Configuration file for e-Com Frontend
  * Contains API endpoints, constants, and application settings
  * 
  * This file now integrates with the FrontendConfigManager for dynamic configuration
@@ -102,7 +160,7 @@ const DEFAULT_API_CONFIG = {
 // Default/Fallback Application Configuration
 const DEFAULT_APP_CONFIG = {
   // Application name
-  NAME: 'Riya Collections',
+  NAME: storeSettings.store_name,
   
   // Version
   VERSION: '1.0.0',

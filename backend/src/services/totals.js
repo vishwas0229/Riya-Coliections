@@ -8,10 +8,10 @@ export function cartLines(items) {
   check(new Set(lines.map(([id]) => id)).size === lines.length, 'Duplicate product', 422);
   return lines;
 }
-export function totals(items) {
+export function totals(items, { tax_rate = 18, free_shipping = 500, delivery_fee = 50 } = {}) {
   const subtotal = items.reduce((sum, i) => sum + Math.round(i.unit_price * 100) * i.quantity, 0);
-  const tax = Math.round((subtotal * 18) / 100);
-  const shipping = subtotal >= 50000 ? 0 : 5000;
+  const tax = Math.round(subtotal * Math.round(tax_rate * 100) / 10000);
+  const shipping = subtotal >= Math.round(free_shipping * 100) ? 0 : Math.round(delivery_fee * 100);
   const total = subtotal + tax + shipping;
   check(total <= 9999999999, 'Order exceeds supported total', 422);
   return { subtotal: subtotal / 100, tax: tax / 100, shipping: shipping / 100, total: total / 100 };

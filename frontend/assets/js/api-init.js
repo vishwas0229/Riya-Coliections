@@ -1,5 +1,5 @@
 /**
- * API Initialization for Riya Collections Frontend
+ * API Initialization for e-Com Frontend
  * Sets up and initializes all API communication components
  */
 
@@ -10,7 +10,7 @@
    * Initialize API communication system
    */
   function initializeApiSystem() {
-    console.log('🚀 Initializing Riya Collections API System...');
+    console.log('🚀 Initializing e-Com API System...');
 
     // Check dependencies
     if (!checkDependencies()) {

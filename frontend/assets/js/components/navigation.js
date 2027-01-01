@@ -11,7 +11,7 @@
   const icon = key => `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"
     stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
     fill="none">${icons[key]}</svg>`;
-  const brand = `<a class="store-brand" href="/"><img width="36" height="36" alt="" src="/assets/logo.svg">Riya Collections</a>`;
+  const brand = `<a class="store-brand" href="/"><img width="36" height="36" alt="" src="/assets/logo.svg"><span>e-Com</span></a>`;
   const links = [
     ['Home', '/'], ['Shop', '/pages/products.html'], ['Categories', '/#categories'],
     ['About', '/pages/help.html#about'], ['Help', '/pages/help.html'], ['Contact us', '/pages/contact.html']
@@ -42,6 +42,10 @@
         <a href="/pages/help.html#faq">Order help</a><a href="/pages/help.html#account">Account privacy</a></div>
     </div>`;
 
+  for (const link of document.querySelectorAll('.store-brand')) {
+    link.querySelector('span').textContent = storeSettings.store_name;
+    link.querySelector('img').src = storeSettings.logo;
+  }
   const account = header.querySelector('#store-account');
   const count = header.querySelector('#cart-count');
   const menu = header.querySelector('#store-links');
