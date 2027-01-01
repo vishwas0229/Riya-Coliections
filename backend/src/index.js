@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { paths, fonts } from './paths.js';
 import { env, one, pool } from './db.js';
 import { startMailer, enabled } from './services/mail.js';
+import { startQuickTunnel } from './preview.js';
 import { ok } from './http.js';
 import storefront from './routes/storefront.js';
 import contact from './routes/contact.js';
@@ -13,13 +14,21 @@ import management from './routes/management.js';
 import orders from './routes/orders.js';
 
 const port = Number(env.PORT || 8000);
-env.APP_URL = new URL(env.APP_URL || 'http://127.0.0.1:' + port).origin;
+const preview = process.argv.includes('--cloudflare');
+if (preview && env.APP_ENV === 'production') {
+  throw new Error('Quick Tunnels are for testing. Use npm start with a permanent HTTPS URL in production.');
+}
+env.APP_URL = preview ? '' : new URL(env.APP_URL || 'http://127.0.0.1:' + port).origin;
 if (env.APP_ENV === 'production' && (!enabled || !env.APP_URL.startsWith('https://'))) {
   throw new Error('Production requires an HTTPS APP_URL and SMTP settings');
 }
 const app = express();
 app.disable('x-powered-by');
-if (env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(env.TRUST_PROXY_HOPS));
+if (preview) {
+  app.set('trust proxy', 1);
+  // No requests or mail until the session has its own origin.
+  app.use((req, res, next) => env.APP_URL ? next() : res.status(503).send('Starting preview…'));
+} else if (env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(env.TRUST_PROXY_HOPS));
 app.use((req, res, next) => {
   res.set({
     'X-Content-Type-Options': 'nosniff',
@@ -102,12 +111,41 @@ app.use((err, req, res, next) => {
 });
 
 await one('SELECT id,channel FROM store_outbox LIMIT 1');
-const timer = startMailer();
-const server = app.listen(port, env.HOST || '127.0.0.1', () =>
-  console.log('e-Com listening on port', port),
-);
-for (const signal of ['SIGINT', 'SIGTERM'])
-  process.once(signal, () => {
-    clearInterval(timer);
-    server.close(() => pool.end());
+let timer, stopTunnel;
+let closing = false;
+const server = app.listen(port, preview ? '127.0.0.1' : env.HOST || '127.0.0.1', (error) => {
+  if (error) {
+    console.error('Cannot start e-Com on port', port, error.code);
+    if (error.code === 'EADDRINUSE') console.error('Stop the previous store process first.');
+    process.exitCode = 1;
+    return pool.end();
+  }
+  if (closing) return;
+  console.log('e-Com listening on port', server.address().port);
+  if (!preview) {
+    timer = startMailer();
+    return;
+  }
+  console.log('Starting a public Cloudflare preview. Press Ctrl+C to stop the store and tunnel.');
+  stopTunnel = startQuickTunnel(server.address().port, {
+    onReady(origin) {
+      env.APP_URL = origin;
+      timer = startMailer();
+      console.log('e-Com preview:', origin);
+    },
+    onFailure(message) {
+      console.error(message);
+      process.exitCode = 1;
+      shutdown();
+    },
   });
+});
+
+function shutdown() {
+  if (closing) return;
+  closing = true;
+  clearInterval(timer);
+  stopTunnel?.();
+  server.close(() => pool.end());
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, shutdown);

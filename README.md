@@ -42,6 +42,20 @@ Open [the store](http://127.0.0.1:8000/) and check [API health](http://127.0.0.1
 
 Register a customer using the storefront. For a fresh installation, verify the owner account yourself, then grant its exact user ID the `admin` role in MySQL. Existing admin accounts retain their roles. Sign in at [/admin](http://127.0.0.1:8000/admin).
 
+## Preview e-Com with a Cloudflare Quick Tunnel
+
+Use a development database and test credentials. This temporarily exposes the store, including its login and admin endpoints, to the internet. The usual permissions still apply. Orders, mail and SMS use your configured services. Use `SMS_PROVIDER=mock` to test without sending texts.
+
+On Windows, check `cloudflared --version`. If missing, run `winget install -e --id Cloudflare.cloudflared` and open a new CMD. Stop any existing e-Com server and ngrok tunnel for this store. Leave other projects running. From the project root after the local setup above, run
+
+```cmd
+npm run db:verify && npm run preview
+```
+
+The command starts the store on `127.0.0.1` using `PORT` (default 8000) and launches its own tunnel. Wait for **e-Com preview** and open the printed HTTPS link. To check the connection, append `/api/health` to that link. Keep the terminal open. Press Ctrl+C to stop both processes.
+
+The preview uses the tunnel URL as `APP_URL` for this session only, including new verification, password reset and order emails. Your `.env` and normal `npm start` settings stay unchanged. After a restart, use the new URL and request fresh emails. A [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) is temporary. For production, use a stable HTTPS hostname and `npm start`.
+
 ## MySQL authentication on Windows
 
 If `npm start` or `npm run migrate` reports `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`, configure a trusted file. A successful client login can temporarily warm the MySQL authentication cache. Restarting MySQL clears it.
