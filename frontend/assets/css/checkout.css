@@ -198,6 +198,9 @@
   font-size: var(--normal-font-size);
 }
 
+.checkout-terms { margin-block: 1rem; font-size: var(--small-font-size); }
+.checkout-terms a { color: var(--primary-color-dark); text-decoration: underline; text-underline-offset: .2em; }
+
 .step-content {
   margin-bottom: 2rem;
 }

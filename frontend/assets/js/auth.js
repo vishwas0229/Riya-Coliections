@@ -59,6 +59,8 @@ class AuthManager {
     }
 
     if (registerForm) {
+      const terms = registerForm.elements.termsAgreement;
+      terms?.addEventListener('change', () => this.validateField(terms));
       DOMUtils.addEventListener(registerForm, 'submit', (e) => {
         e.preventDefault();
         this.handleRegister(e);
@@ -328,7 +330,7 @@ class AuthManager {
 
     // Checkbox validation
     if (rules.checked && field.type === 'checkbox' && !field.checked) {
-      errors.push('This field is required');
+      errors.push('Please accept the terms to create an account.');
     }
 
     // Display errors
