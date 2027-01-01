@@ -65,12 +65,23 @@ async function shop(browser) {
       const logo = document.querySelector('.store-brand').getBoundingClientRect().left;
       if (innerWidth >= 1280 && (left > innerWidth * .055 || Math.abs(logo - left) > 1)) return false;
       const controls = [...document.querySelectorAll('.store-tools > a, button, .hero a, .product__action-btn')];
-      const glossy = controls.filter(el => el.offsetWidth).every(el => {
-        const style = getComputedStyle(el);
-        return style.backgroundImage !== 'none' && style.boxShadow !== 'none';
-      });
+      const subscribe = getComputedStyle(document.querySelector('.newsletter__btn'));
+      if (subscribe.backgroundImage !== 'none' || subscribe.boxShadow !== 'none') return false;
+      const glossy = controls
+        .filter(el => el.offsetWidth && !el.matches('.newsletter__btn, .featured__nav-btn:disabled'))
+        .every(el => {
+          const style = getComputedStyle(el);
+          return style.backgroundImage !== 'none' && style.boxShadow !== 'none';
+        });
+      const promos = [...document.querySelectorAll('.promotion__card')].map(card => card.getBoundingClientRect());
+      if (innerWidth >= 768 && !promos.every(r => Math.abs(r.width - promos[0].width) < 1 && r.top === promos[0].top)) return false;
+      const menu = document.getElementById('store-links').getBoundingClientRect();
+      if (innerWidth >= 1024 && Math.abs(menu.left + menu.width / 2 - document.documentElement.clientWidth / 2) > 1) return false;
+      const prev = document.getElementById('featured-prev');
+      if (!prev.disabled || !prev.getAttribute('aria-label') || Number(getComputedStyle(prev).opacity) >= .6) return false;
       return glossy && Math.abs(bottom - innerHeight) < 2 &&
-        document.documentElement.scrollWidth <= innerWidth && links.length === 3 &&
+        document.documentElement.scrollWidth <= innerWidth && links.length === 2 &&
+        document.querySelector('#categories a[href="#featured-products"]') !== null &&
         links.every(link => {
           const rect = link.getBoundingClientRect();
           const href = link.getAttribute('href');

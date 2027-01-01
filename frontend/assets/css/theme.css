@@ -314,13 +314,6 @@ body .hero .btn { border-color:#ffffff66; box-shadow:inset 0 1px 1px #ffffffb0,i
 body .hero .btn--primary { background-color:#ffdee8eb; }
 body .hero .btn--outline { background-color:#ffffff21; color:white; }
 body .hero .btn--outline:hover { background-color:#ffffff38; }
-body .hero__picks {
-  padding-inline:1.1rem;
-  border:1px solid #ffffff4a;
-  border-radius:999px;
-  background-color:#ffffff0d;
-}
-body .hero__picks:hover { text-decoration:none; background-color:#ffffff27; }
 body .btn:active { box-shadow:inset 0 2px 5px #29061940; }
 body .hero a:focus-visible { outline-color:white; }
 @media (hover:hover) {
@@ -375,7 +368,7 @@ body :is(.form-input,.form-select,.form-textarea,.management input,.management s
    Keep each control's state colour underneath the highlights. */
 body :is(button,.btn,.btn:hover,button.active,.view-btn:hover:not(.active),[role="button"],input[type="submit"],input[type="button"],input[type="reset"],
   .store-tools > a,.action-card,.action-link,.admin-nav-link,.sidebar-link,.quick-action-btn,
-  .hero__picks,.contact-shortcuts a,.admin-profile-menu a,.tools-profile summary,.account-notice summary,
+  .contact-shortcuts a,.admin-profile-menu a,.tools-profile summary,.account-notice summary,
   .admin-profile-btn,.admin-card-action,.product__action-btn,.category__cta,.continue-shopping-link),
 #store-account > *, #search-results button, #order-updates div button {
   background-image:var(--lens-sheen);
@@ -428,7 +421,7 @@ body :is(i[class*="ri-"],button svg,a svg) {
   filter:drop-shadow(0 1px 0 #ffffff50) drop-shadow(0 1px 2px #4c102222);
 }
 body i[class*="ri-"]:where(:not(button *, .btn *, .feature__icon *, .stat-card-icon *,
-  .hero__picks *, .category__cta *, .admin-nav-link *, .benefit-icon *, .admin-avatar *, .step-number *, .contact-shortcuts i:first-child, #contact-success > i)) {
+  .home-page .product__action-btn *, .category__cta *, .admin-nav-link *, .benefit-icon *, .admin-avatar *, .step-number *, .contact-shortcuts i:first-child, #contact-success > i)) {
   background-image:var(--lens-sheen);
   box-shadow:inset 0 1px 1px #ffffffad,0 1px 3px #61203e26;
   border-radius:50%;

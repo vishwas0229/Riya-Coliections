@@ -310,10 +310,10 @@ class HomePage {
           ${product.isOnSale ? '<span class="product__badge product__badge--sale">Sale</span>' : ''}
           <div class="product__actions">
             <button class="product__action-btn" data-save-id="${product.id}" aria-label="Save to wishlist">
-              <i class="ri-heart-line"></i>
+              <i class="ri-heart-line" aria-hidden="true"></i>
             </button>
-            <a href="/pages/product.html?id=${product.id}" class="product__action-btn" title="View product">
-              <i class="ri-eye-line"></i>
+            <a href="/pages/product.html?id=${product.id}" class="product__action-btn" aria-label="View product">
+              <i class="ri-eye-line" aria-hidden="true"></i>
             </a>
           </div>
         </div>
@@ -407,8 +407,10 @@ class HomePage {
    */
   updateActiveTab(activeTab) {
     const tabs = DOMUtils.getElements('.featured__tab');
-    tabs.forEach(tab => tab.classList.remove('active'));
-    activeTab.classList.add('active');
+    tabs.forEach(tab => {
+      tab.classList.toggle('active', tab === activeTab);
+      tab.setAttribute('aria-pressed', String(tab === activeTab));
+    });
   }
 
   /**
@@ -519,20 +521,25 @@ class HomePage {
     const form = event.target;
     const emailInput = form.querySelector('.newsletter__input');
     const email = emailInput.value.trim();
-
+    const status = form.querySelector('.newsletter__status');
+    const submit = form.querySelector('.newsletter__btn');
+    if (submit.disabled) return;
     if (!ValidationUtils.email(email)) {
-      this.showNotification('Please enter a valid email address', 'error');
+      status.textContent = 'Please enter a valid email address.';
+      emailInput.focus();
       return;
     }
 
+    submit.disabled = true;
+    status.textContent = 'Subscribing…';
     try {
       await api.post('/newsletter', {email});
-      
-      this.showNotification(SUCCESS_MESSAGES.NEWSLETTER_SUBSCRIBED, 'success');
+      status.textContent = SUCCESS_MESSAGES.NEWSLETTER_SUBSCRIBED;
       form.reset();
-    } catch (error) {
-      console.error('Newsletter subscription error:', error);
-      this.showNotification('Failed to subscribe. Please try again.', 'error');
+    } catch {
+      status.textContent = 'Could not subscribe. Please try again.';
+    } finally {
+      submit.disabled = false;
     }
   }
 
