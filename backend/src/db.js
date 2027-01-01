@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
 import { paths } from './paths.js';
+import { databaseSecurity } from './db-security.js';
 
 dotenv.config({ path: paths.env, quiet: true });
 export const env = process.env;
@@ -18,7 +19,7 @@ export const settings = {
   decimalNumbers: true,
   timezone: 'Z',
   dateStrings: true,
-  ...(env.DB_SSL === 'true' ? { ssl: { rejectUnauthorized: true } } : {}),
+  ...databaseSecurity(env),
 };
 export const pool = mysql.createPool({ ...settings, connectionLimit: 10 });
 export const query = async (sql, values = [], db = pool) => (await db.execute(sql, values))[0];

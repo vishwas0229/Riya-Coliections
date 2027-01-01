@@ -10,6 +10,7 @@
     "start": "node backend/src/index.js",
     "dev": "node --watch backend/src/index.js",
     "migrate": "node backend/scripts/migrate.js",
+    "db:verify": "node backend/scripts/check-db.js",
     "seed:demo": "node backend/scripts/catalog.js --seed",
     "thumbnails": "node backend/scripts/catalog.js",
     "test": "node --test tests/*.test.js",
