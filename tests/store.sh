@@ -37,15 +37,48 @@ npm run thumbnails
 # Verify upgrades can still serve product files created by the previous layout.
 mkdir -p public/uploads
 legacy=$(mktemp public/uploads/legacy-XXXXXXXX.jpg)
+stub=$(mktemp -d)
 cp resources/images/hero-img-optimized.jpg "$legacy"
 node tests/smtp.mjs &
 smtp=$!
 node backend/src/index.js &
 server=$!
-trap 'kill "$server" "$smtp" 2>/dev/null || true; rm -f "$SMS_CAPTURE" "$MAIL_CAPTURE" "$legacy"' EXIT
+cleanup() {
+  kill "$server" "$smtp" 2>/dev/null || true
+  rm -f "$SMS_CAPTURE" "$MAIL_CAPTURE" "$legacy" "$stub/cloudflared"
+  rmdir "$stub"
+}
+trap cleanup EXIT
 curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$APP_URL/api/health" >/dev/null
 curl -fsS "$APP_URL/uploads/${legacy##*/}" | cmp - "$legacy"
 echo 'Legacy upload URL preserved'
 npm run smtp:verify
 node tests/store.mjs
 if [[ ${RUN_BROWSER:-} == 1 ]]; then node tests/browser.cjs; fi
+
+# Test preview mail on the same disposable store. Only the fake CLI is on PATH.
+kill "$server"
+wait "$server"
+cat > "$stub/cloudflared" <<'SH'
+#!/bin/sh
+test "$*" = "tunnel --url http://127.0.0.1:8010" || exit 1
+test -z "$DB_PASSWORD$JWT_SECRET$MYSQL_PWD" || exit 1
+echo 'INF |  https://demo-shop.trycloudflare.com  |' >&2
+exec /bin/sleep 60
+SH
+chmod 700 "$stub/cloudflared"
+node_bin=$(command -v node)
+PATH="$stub" "$node_bin" backend/src/index.js --cloudflare &
+server=$!
+curl -fsS --retry 8 --retry-connrefused --retry-delay 1 "$APP_URL/api/health" >/dev/null
+curl -fsS -H 'Host: fake.example.test' -H 'X-Forwarded-Host: fake.example.test' \
+  --json "{\"email\":\"preview@example.test\",\"phone\":\"9123456789\",\"first_name\":\"Demo\",\"password\":\"$STORE_TEST_PASSWORD\"}" \
+  "$APP_URL/api/auth/register" >/dev/null
+curl -fsS --json '{"email":"preview@example.test"}' "$APP_URL/api/auth/forgot-password" >/dev/null
+for attempt in {1..50}; do
+  if grep -qF 'https://demo-shop.trycloudflare.com/pages/forgot-password.html#reset=' "$MAIL_CAPTURE"; then break; fi
+  sleep 0.1
+done
+grep -qF 'https://demo-shop.trycloudflare.com/pages/verify-email.html#verify=' "$MAIL_CAPTURE"
+grep -qF 'https://demo-shop.trycloudflare.com/pages/forgot-password.html#reset=' "$MAIL_CAPTURE"
+echo 'Preview verification and reset links use the simulated Cloudflare URL'
