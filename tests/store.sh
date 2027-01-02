@@ -9,6 +9,28 @@ export STORE_NOTIFY_EMAIL=orders@example.test
 export STORE_TEST_PASSWORD="Test!1$(openssl rand -hex 14)"
 export MAIL_CAPTURE=$(mktemp)
 export SMS_PROVIDER=mock SMS_CAPTURE=$(mktemp)
+# Exercise full caching_sha2_password authentication before this disposable user
+# has a cached login. Only run against the workflow's local MySQL service.
+if [[ ${GITHUB_ACTIONS:-} == true && ${DB_USER:-} == root ]]; then
+  (
+    certs=$(mktemp -d)
+    account="store_check_$(openssl rand -hex 6)"
+    password="Test!1$(openssl rand -hex 16)"
+    sudo -n cat /var/lib/mysql/public_key.pem > "$certs/public_key.pem"
+    sudo -n cat /var/lib/mysql/ca.pem > "$certs/ca.pem"
+    mysql --protocol=socket -uroot -e "CREATE USER '$account'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY '$password'"
+    cleanup_auth_test() {
+      rm -f "$certs/public_key.pem" "$certs/ca.pem"
+      rmdir "$certs"
+      mysql --protocol=socket -uroot -e "DROP USER '$account'@'127.0.0.1'"
+    }
+    trap cleanup_auth_test EXIT
+    mysql --protocol=socket -uroot -e "GRANT SELECT ON riya_ci.* TO '$account'@'127.0.0.1'"
+    export DB_USER="$account" DB_PASSWORD="$password"
+    DB_SSL=false DB_SERVER_PUBLIC_KEY_PATH="$certs/public_key.pem" npm run db:verify
+    DB_SSL=true DB_SSL_CA_PATH="$certs/ca.pem" npm run db:verify
+  )
+fi
 node backend/scripts/migrate.js
 node backend/scripts/migrate.js
 npm run thumbnails

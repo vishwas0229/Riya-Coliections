@@ -42,6 +42,30 @@ Open [the store](http://127.0.0.1:8000/) and check [API health](http://127.0.0.1
 
 Register a customer using the storefront. For a fresh installation, verify the owner account yourself, then grant its exact user ID the `admin` role in MySQL. Existing admin accounts retain their roles. Sign in at [/admin](http://127.0.0.1:8000/admin).
 
+## MySQL authentication on Windows
+
+If `npm start` or `npm run migrate` reports `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`, configure a trusted file. A successful client login can temporarily warm the MySQL authentication cache. Restarting MySQL clears it.
+
+For MySQL running on the **same Windows PC**, check your local instance with the host, port, user and database from your existing `.env`. Enter the database user's password at the prompt.
+
+```cmd
+mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u riya -p --ssl-mode=REQUIRED -D riya_collections -e "SELECT @@datadir AS folder, @@ssl_ca AS ca_file, @@caching_sha2_password_public_key_path AS public_key"
+```
+
+**Preferred setup with TLS.** Use the CA certificate from your own trusted MySQL installation. Relative MySQL filenames refer to the data directory shown above. Replace the example path with your actual path and edit the existing entries in the project root `.env`.
+
+```dotenv
+DB_SSL=true
+DB_SSL_CA_PATH="C:/ProgramData/MySQL/MySQL Server 26.10/Data/ca.pem"
+DB_SERVER_PUBLIC_KEY_PATH=
+```
+
+If your normal account cannot read the data directory, copy only the public CA certificate to a readable location outside the web root and set the path to that copy. Keep the data directory permissions unchanged. For a hosted database, use the CA supplied by your provider or leave the CA path blank if the issuer is already trusted by Node.
+
+**Local alternative without TLS.** If TLS is unavailable, set `DB_SSL=false`, leave `DB_SSL_CA_PATH` empty and set `DB_SERVER_PUBLIC_KEY_PATH` to the trusted local MySQL `public_key.pem`. This protects password exchange only. SQL traffic remains unencrypted. Never copy private keys or enable automatic public key retrieval.
+
+Both file paths can be absolute or relative to the project root. Keep PEM files outside `frontend/` and `resources/`. Run `npm run db:verify` to test the connection without changing data, then `npm start`. The app and migrations share the same settings.
+
 ## Upgrading the Node store on Windows
 
 Back up the existing database and uploads. Keep your current private `.env`. After updating the source, stop Node and run these commands from the project root.
